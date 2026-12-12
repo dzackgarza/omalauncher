@@ -3,7 +3,7 @@
 **Feature Directory**: `specs/001-persistent-linux`
 **Feature Branch**: `main`
 **Created**: 2026-12-12
-**Status**: Design accepted; specification under review (native run `9d6551b2`)
+**Status**: Design and specification independently reviewed and accepted (native run `9d6551b2`)
 **Input**: [Issue #1](https://github.com/dzackgarza/omalauncher/issues/1) and its [supporting analysis](https://github.com/dzackgarza/omalauncher/issues/1#issuecomment-7650017580), including the [Android lifecycle audit](https://github.com/dzackgarza/omalauncher/issues/1#issuecomment-7650194703); owner requires standard cron/systemd syntax and durable SSH/tunnel operation on mobile networks.
 
 ## User Scenarios & Testing
