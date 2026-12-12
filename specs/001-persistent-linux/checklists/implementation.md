@@ -1,10 +1,13 @@
-# Implementation requirements checklist
+# Revised implementation requirements
 
-- [x] Existing accepted specification and owner issue/comments retained.
-- [x] Native cron/systemd selection constraints and native scheduler ownership preserved.
-- [x] Existing s6 and actual deployed SSH/tunnel retained.
-- [x] Host-only power/lifecycle policy and explicit stop semantics preserved.
-- [x] Actual Android Active apps Stop distinction and conditional exact access lifecycle retained; the selected deferrable JobScheduler bridge uses no exact access.
-- [x] Acceptance maps to actual physical phone and existing CI; no claimed implementation completion.
-- [x] Dependencies and source-level implementation paths recorded in plan and contracts.
+- [x] Prior shipped lifecycle implementation and source evidence retained.
+- [x] fcron-specific uncommitted path superseded; no second active timer backend authorized.
+- [x] Standard systemd syntax and bounded milestone profiles established.
+- [x] Explicit source/dependency selection and differential reference tests required.
+- [x] Real target, exact host/guest lifecycle and reversible migration obligations retained.
+- [ ] M0 selected dependency, package and reference fixture executed.
+- [ ] M1–M3 native compatibility verified.
+- [ ] M4 all original physical-device acceptance and both-flavor CI verified.
+- [x] M5–M7 retained as conditional roadmap, not active acceptance obligations.
 
+This is a revised design and execution contract, not an implementation-success assertion.

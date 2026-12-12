@@ -1,10 +1,10 @@
-# Feature Specification: Persistent headless Linux services and timers
+# Feature Specification: Persistent headless Linux via bounded systemd compatibility
 
 **Feature Directory**: `specs/001-persistent-linux`
 **Feature Branch**: `main`
 **Created**: 2026-12-12
-**Status**: Design and specification independently reviewed and accepted (native run `9d6551b2`)
-**Input**: [Issue #1](https://github.com/dzackgarza/omalauncher/issues/1) and its [supporting analysis](https://github.com/dzackgarza/omalauncher/issues/1#issuecomment-7650017580), including the [Android lifecycle audit](https://github.com/dzackgarza/omalauncher/issues/1#issuecomment-7650194703); owner requires standard cron/systemd syntax and durable SSH/tunnel operation on mobile networks.
+**Status**: Revised systemd compatibility design (native run `affd374d`); implementation acceptance remains open.
+**Input**: [Issue #1](https://github.com/dzackgarza/omalauncher/issues/1) and its [supporting analysis](https://github.com/dzackgarza/omalauncher/issues/1#issuecomment-7650017580), including the [Android lifecycle audit](https://github.com/dzackgarza/omalauncher/issues/1#issuecomment-7650194703); owner requires literal systemd units and systemctl, durable SSH/tunnel operation on mobile networks, and a narrowly scoped emulator developed in ordered compatibility milestones. The 2026-12-12 owner respecification supersedes the fcron-first backend choice; all original lifecycle and device acceptance obligations remain.
 
 ## User Scenarios & Testing
 
@@ -16,7 +16,7 @@ As the phone owner I enable ordinary Linux services for the existing SSH server 
 
 **Why this priority**: The persistent backend is a direct user requirement and the shared headless lifecycle is necessary for all other background execution.
 
-**Independent Test**: Use the installed guest and existing key-authenticated SSH/tunnel configuration. Enable both services through the selected standard manager and choose the always-available host policy. Connect from rack or laptop without using adb to start services; exercise the following events and record actual outcomes.
+**Independent Test**: Use the installed guest and existing key-authenticated SSH/tunnel configuration. Enable both services through the systemd-compatible manager and choose the always-available host policy. Connect from rack or laptop without using adb to start services; exercise the following events and record actual outcomes.
 
 1. Given enabled backend services, when the screen is locked for several hours and the phone enters its real idle/power-saving regime, then a new authenticated SSH session reaches the original guest while the screen remains off; an interactive shell and PTY work.
 2. Given working SSH through the tunnel on Wi-Fi, when Wi-Fi is disabled and mobile data is available, then the tunnel reconnects and a new SSH session reaches the same guest without user action or a Wi-Fi-specific endpoint. Given temporary loss of all connectivity, the same recovery occurs once an eligible network is available.
@@ -30,13 +30,13 @@ As the phone owner I enable ordinary Linux services for the existing SSH server 
 
 As the owner I configure recurring backup, sync, maintenance or agent scripts in literal Linux scheduler files. A job which is due while the phone sleeps executes at the next eligible execution opportunity without manual unlock or a permanently awake CPU. A job explicitly configured to catch up after downtime does so after restart.
 
-**Independent Test**: Enable the scheduled-jobs host policy without enabling continuous availability. Install a recurring calendar job that appends a unique dated record and a persistent daily job through the selected standard scheduler. Verify due times, actual dispatch and exit results in the native scheduler's records and the script's output.
+**Independent Test**: Enable the scheduled-jobs host policy without enabling continuous availability. Install a recurring calendar job that appends a unique dated record and a persistent daily job through the systemd-compatible manager. Verify due times, actual dispatch and exit results in the native scheduler's records and the script's output.
 
-1. Given a configured calendar job with an upcoming deadline, when Android enters deep Doze before that deadline, then the host wake mechanism supplies a permitted execution opportunity and the native scheduler runs due work while the display stays off. For deferrable work this can be an eligible maintenance window; for a supported wake-enabled timer use the host's permitted wakeup mechanism. Do not wait for a user opening the launcher.
+1. Given a configured calendar job with an upcoming deadline, when Android enters deep Doze before that deadline, then the host wake mechanism supplies a permitted execution opportunity and the native scheduler runs due work while the display stays off. For deferrable work this can be an eligible maintenance window; for WakeSystem=true use the actual permitted host wakeup mechanism (M4), with explicit unavailable capability if Android permission is absent. Do not wait for a user opening the launcher.
 2. Given a persistent calendar job whose scheduled time passes while the guest is unavailable or the phone is off, when the guest is restored (after first unlock if rebooted), then the native scheduler makes its documented missed-job catch-up activation without replaying every missed occurrence. Future scheduled times remain governed by the native schedule.
 3. Given a scheduled job or timer, when the owner changes the schedule, disables it or removes it through standard administration, then the next host wake registration reflects the resulting earliest eligible deadline or is cancelled. No removed job runs from stale Android wake registrations. Clock/time-zone changes and a guest scheduler restart recompute that deadline through the native scheduler.
 4. Given several due jobs or repeated wake signals, when the scheduler evaluates the table, then concurrency, overlap, ordering and dispatch follow the selected scheduler's native configuration; no duplicate dispatch is introduced by the Android bridge. A job interrupted by process death is not claimed to have completed; subsequent execution uses native persistence/retry semantics, not an invented exactly-once promise.
-5. Given a job with a normal recurring crontab entry and one with explicit catch-up configuration, then ordinary entries keep native ordinary-cron behavior (no retroactive replay of arbitrary missed jobs), and persistent entries have the configured catch-up behavior. Boot/resume-specific entries keep their established meanings. The host does not silently rewrite entries.
+5. Given ordinary calendar timers and timers with Persistent=true, then an inactive nonpersistent timer does not replay missed inactive occurrences, an inactive persistent timer coalesces missed occurrences into one catch-up activation, and elapsed active calendar timers coalesce on resume. Multiple expressions and reset assignments obey systemd semantics. The host does not silently rewrite units. Relative timers are the later M5 roadmap profile, with their own clock semantics; no original calendar or boot/recovery behavior is deferred.
 6. Given no due work and no request for always-available operation, the host allows normal sleep; continuous wake locks are not held merely to run a timer. During finite work, any lock is bounded to that work and released when the work exits or is cancelled.
 
 ### User Story 3 — Control background operation without replacing Linux administration (Priority: P1)
@@ -52,14 +52,14 @@ As the owner I can select an Android power/lifecycle policy without changing my 
 5. Given an Android system restriction, denied permission, force-stop, or unavailable network, the application must not report guaranteed availability that it cannot provide. When applicable operating-system restrictions cease, enabled work resumes without new manual launches except where Android itself requires user reactivation. Force-stop is distinct from ordinary process death and is not bypassed.
 6. Given existing user service directories, schedules, rootfs and settings, then enabling background operation, restarting or upgrading the application preserves them. No credentials or rootfs are relocated to device-protected storage for pre-first-unlock operation.
 7. Given Always available and a pending scheduled job on Android 13+, when the user stops Omalauncher through Android Active apps, then the continuous backend stops and does not return on a later alarm or worker wake. On the first subsequent entry, before backend startup, persist Scheduled jobs in place of Always available. Already configured scheduled work still runs at an eligible opportunity without restoring the continuous SSH/tunnel backend or its indefinite wake lock. Native service definitions and schedules remain intact. Off and Scheduled jobs remain unchanged, and a pre-existing explicit Stop Linux still takes precedence. The user explicitly selects Always available again to restore continuous service operation; ordinary process death still restores it automatically.
-8. If the chosen host bridge uses exact-alarm special access, given a fresh installation without access or an existing pending deadline whose access is revoked, then native schedules and catch-up state remain intact, eligible jobs can run through permitted deferrable dispatch, and exact wake capability is shown as unavailable rather than claimed to work. When the user regrants access, host wake registration is rebuilt from the existing scheduler's current deadline without opening a guest window or editing the schedule. Permission restoration does not override explicit stops. If the bridge uses no exact access, this scenario is inapplicable.
+8. When WakeSystem=true uses exact-alarm special access, given a fresh installation without access or an existing pending deadline whose access is revoked, then native schedules and catch-up state remain intact, eligible jobs can run through permitted deferrable dispatch, and exact wake capability is shown as unavailable rather than claimed to work. When the user regrants access, host wake registration is rebuilt from the existing scheduler's current deadline without opening a guest window or editing the schedule. Permission restoration does not override explicit stops. If the selected host wake mechanism needs no exact access, only that permission-specific test is inapplicable; actual wake and denial/recovery tests still apply to the selected mechanism.
 
 ### Edge Cases
 
 - Boot before credential-encrypted storage becomes accessible: do not start the guest until first unlock. Reboot while a job is active: native durable scheduling state remains authoritative; no claim that the killed shell process or TCP session survives.
 - Doze is not the same as a dim display. Deep idle can suspend networking and ignore ordinary wake locks; a foreground notification alone is not proof of reachability. Test actual idle and the applicable Android permission/battery exemption conditions.
 - Repeated boot/unlock/start/sticky callbacks and a simultaneous foreground launch: one initialized guest/scheduler/service manager per applicable runtime lifetime. A background wake must not open an activity, start an install, or race a stop/remove. It must distinguish an involuntary kill, Android Active apps Stop, force-stop, in-app Stop Linux and permission-induced process termination.
-- Scheduled-only mode may keep ordinary guest processes while the OS allows them, but does not promise continuous inbound network availability or keep the CPU awake for daemon lifetimes. An interactive session can continue while changing the host policy; native service enablement is not rewritten. A scheduled-only wake, especially after Active apps Stop, initializes only the scheduler and units needed for the due job, not the continuous server target or the whole enabled s6 service tree.
+- Scheduled-only mode may keep ordinary guest processes while the OS allows them, but does not promise continuous inbound network availability or keep the CPU awake for daemon lifetimes. An interactive session can continue while changing the host policy; native service enablement is not rewritten. A scheduled-only wake, especially after Active apps Stop, initializes only the scheduler and units needed for the due job, not the continuous server target or the whole enabled service tree.
 - Multiple network transitions, mobile carrier NAT, unavailable UDP, or no coverage: use the default network and existing transport's reconnect/fallback; do not require Wi-Fi. No promise of reachability when there is no usable network or the device is powered off.
 - Missing/incompatible scheduler or supervisor: surface failure through existing Linux service status and native logs; do not label an unsupported setup as working. Choose the implementation by the reuse/compatibility gate below, not by weakening acceptance.
 
@@ -68,11 +68,11 @@ As the owner I can select an Android power/lifecycle policy without changing my 
 ### Functional Requirements
 
 - **FR-001**: Run scheduled commands and enabled services in the existing installed Omalauncher Arch guest with its existing files, identities and guest environment; no separate Termux/ServerBox guest or privileged system requirement.
-- **FR-002**: Use unmodified conventional Linux configuration and tools: actual systemd `.timer`/`.service` units and standard administration if a reusable compatible runtime passes the required semantics, otherwise real fcron crontabs and a standard supervisor. Do not introduce an Omalauncher timer/service language, parser, command hierarchy or management database.
-- **FR-003**: The selected scheduler is the sole authority for calendar calculations, next deadlines, persistent scheduling state, catch-up, job concurrency and dispatch. Preserve native semantics for normal and persistent jobs. A systemd timer with `Persistent=true` and `OnCalendar=` performs one catch-up activation for one or more missed occurrences during inactivity; a service already active is not restarted merely because its timer elapses. The fcron alternative uses calendar `&bootrun` entries for catch-up after downtime/resume, distinct from unconditional extra `runatreboot`/`runatresume` activations and uptime schedules.
-- **FR-004**: Use host-native scheduling/wakeup facilities solely to deliver the scheduler's computed deadline or a permitted deferred execution opportunity. Update/re-arm/cancel the registration when the native schedule changes, the scheduler advances, the clock/zone changes, or the runtime is restored. No independent recurrence calculation or periodic polling of individual schedules.
-- **FR-005**: Durable enabled timers and native scheduling state survive ordinary app-process death, reboot and upgrade; reconstruct host wake registration after reboot/first unlock. If exact-alarm access is used, preserve native schedules during denial/revocation, use eligible deferred dispatch with exact wake capability visibly unavailable, and automatically reconstruct registrations upon verified regrant without guest UI interaction, subject to the existing stop policy. Execute persistent due work at the next eligible opportunity without manual launcher interaction.
-- **FR-006**: Standard service manager owns start/stop/enablement, process supervision, restart policies, native status and logging for arbitrary user-defined services, not a hard-coded list of daemons. Preserve persistent native enable/disable choices across all recovery paths; temporary and persistent service control retain the selected manager's meanings. Restore supervisor on unexpected exit; do not implement separate per-daemon Kotlin retry/supervision loops, log rotation or a retry queue.
+- **FR-002**: Use literal systemd .service/.timer files and compatible systemctl administration under the bounded cumulative M0–M7 profiles below. The first release satisfies M0–M4, not a general OS emulator. Reject unsupported operational/security directives explicitly; no proprietary user-facing scheduling syntax or independent calendar parser.
+- **FR-003**: The guest compatibility manager is the single authority for unit activation, enablement, calendar deadlines, native timer state, catch-up and non-overlap. Reuse actual systemd calendar and duration semantics. Persistent=true catches up one or more missed inactive calendar occurrences with one activation; Persistent=false does not replay inactive occurrences; elapsed active calendar timers coalesce on resume. Activating an already active service does not restart it. Retain true systemd accuracy/defaults and explicit supported options. A logically active timer retains outstanding due intent across Android manager process loss or finite cold dispatch; explicit deactivation and actual host reboot instead follow the native inactivity/reactivation contract. See contracts/background.md.
+- **FR-004**: Use native host wake/dispatch facilities solely to deliver manager-calculated deadlines, preserving the distinction between WakeSystem=false (eligible deferred execution) and WakeSystem=true (actual allowed wake from suspend). Re-arm or cancel registration on edits/reload, enable/disable/stop, clock/zone change, host recovery and manager advancement. Stale or repeated callbacks must not duplicate activation. No host recurrence calculation or polling of individual schedules.
+- **FR-005**: Durable enabled units and manager-owned activation timestamps survive app-process death, reboot and upgrade; reconstruct host registrations after first unlock. Support WakeSystem=true at M4 with actual platform wake behavior, not an approximation: when access is unavailable, report it, preserve configuration and eligible deferred work, and reconstruct wake registration after verified regrant without UI. Respect explicit stop. Neither a shell command nor network session is assumed exactly-once or uninterrupted.
+- **FR-006**: One guest manager owns arbitrary supported unit definitions, standard runtime start/stop and native enablement, state/status/exit/logs and restart policy; reuse existing process supervision rather than a new per-daemon loop. Persist enablement using conventional unit symlinks; disable is not a mask, nor a stop unless --now. Restore manager after unexpected exit while authorized, without duplicate owners or orphaned processes. Honor explicit stop and supported systemd defaults and limits.
 - **FR-007**: The guest runtime is initialized through one shared headless path. The launcher is a consumer; closing windows, leaving Home, activity destruction and process recreation do not constitute an instruction to stop enabled background operation.
 - **FR-008**: Persist the user's chosen background host policy and honor the existing durable explicit Stop Linux state on every start, boot, sticky restart and wake. Start Linux clears the stop. Stop/remove terminates managed processes, cancels host work and releases locks; no enabled background action starts an uninstalled or explicitly stopped guest. Android Active apps Stop withdraws continuous authorization (Always available becomes Scheduled jobs) while retaining already configured scheduled work, unless Linux was explicitly stopped. Before any restoration, distinguish that deliberate system stop from ordinary process death; scheduled-only dispatch must not implicitly restore continuous services. Explicit selection of Always available restores continuous authorization.
 - **FR-009**: Restore opted-in continuous guest operation when Android recreates its foreground service, including a null-intent restart, and after reboot/first unlock and app upgrade. Restore the selected scheduler/service manager, not individual detached leftovers. Do not promise surviving live processes through reboot.
@@ -81,7 +81,7 @@ As the owner I can select an Android power/lifecycle policy without changing my 
 - **FR-012**: Preserve the actual installed SSH implementation, local listener, authorized keys, user and PTY/shell behavior, and authenticated tunnel configuration. Service examples naming OpenSSH are illustrative; the current deployment uses a PRoot-compatible Dropbear build. Do not replace it with OpenSSH without a demonstrated need.
 - **FR-013**: Use the existing private credential-encrypted guest storage, with automatic restoration after first unlock; no credential relocation to achieve pre-unlock access. Preserve ordinary interactive Linux behavior and existing installations, including upgrade/migration mechanisms and Play/FOSS permission boundaries.
 - **FR-014**: Supply runnable acceptance tests on the physical target phone, including real deep Doze, screen locked for several hours, remote authenticated connections on cellular, ordinary process death, Android Active apps Stop with a pending schedule, supervisor/daemon death, total network loss, reboot/first unlock, upgrade, UI destruction, explicit stop and schedule edits/catch-up. If exact-alarm access is used, also exercise denied fresh access, revocation with a pending deadline, and regrant without opening a guest window. Record exact fixture/build/device/OS, relevant power state, scheduled deadlines/actual executions and remote outcomes; no success assertion from configuration alone.
-- **FR-015**: Investigate an existing no-fork solution for the same guest first and reuse it if it meets every required behavior. A minimal upstreamable extension to the existing lifecycle is authorized if the stock app cannot meet the behavior. Prefer an upstream contribution to maintaining a permanent fork, with the fork available for development and validation. Compare actual compatible dependencies and prove the chosen scheduler/service manager and host bridge on target PRoot; no general-purpose scheduler or init-system implementation.
+- **FR-015**: Reuse the lowest-maintenance existing standalone manager or supervisor plus established unit/evaluation primitives, selected at M0 by actual source and real-UID target tests. Prefer extending initd if it passes the compatibility/maintenance gate, otherwise an s6-backed front end or genuine unprivileged systemd if proven. Implement only missing unit/timer semantics in a bounded independent guest package, never full init. Prefer upstream contribution. Preserve all existing data and remote access through reversible migration; do not continue the superseded fcron bridge.
 - **FR-016**: Retain the documented scope of Android restrictions (including explicit force-stop, unavailable power/network, credential lock and OEM policies); disclose missing capability and distinguish recovery from uninterrupted connection. Restrictions are test conditions, not blanket exemptions from the required cases where Android permits execution.
 
 ### Key Entities
@@ -97,100 +97,116 @@ As the owner I can select an Android power/lifecycle policy without changing my 
 
 ### Measurable Outcomes
 
-- **SC-001**: All three standard fcron examples or the equivalent actual systemd timer/service examples below are administered through the native tools, without a launcher timer API. Native scheduler output and logs prove execution and the configured missed-run semantics (US2; FR-002–005).
+- **SC-001**: Literal examples below and independently supplied supported unit files are administered through systemctl. Differential tests against actual systemd 262 verify supported service, administration and calendar semantics, and the target guest executes the same units with correct timer catch-up/non-overlap and observable state. No proprietary scheduling API (US1–2; FR-002–006).
 - **SC-002**: Remote authenticated SSH with working shell/PTY reaches the same existing rootfs before and after several hours screen locked, Wi-Fi disabled with cellular data available, network handoff and loss/recovery (US1; FR-001, 010–012).
 - **SC-003**: Killing SSH, tunnel, supervisor and separately the Android process demonstrates restoration from persistent state; reboot plus first unlock and APK update restore enabled work without opening the launcher. Closing the launcher/terminals has no effect on the running backend. An independently configured foreground service follows its native restart policy and persistent disable/re-enable choices across supervisor, app and phone restart (US1; FR-006–009, 013–014).
 - **SC-004**: A due timer fires in actual eligible Android idle conditions without user wake; a missed persistent timer catches up after reboot/downtime. Editing/removing a native schedule changes/cancels wake registration without stale/duplicate dispatch. If exact access is used, revocation/denial preserves the schedule and allowed deferred work, and verified regrant restores host registration and due dispatch without guest UI interaction. Logs distinguish scheduled time, dispatch and actual completion (US2; FR-003–005, 014).
 - **SC-005**: Scheduled-only operation does not hold an indefinite CPU wake lock; Always available works with the required user-authorized power policy and no screen wake. Record measured battery cost on target device, not an invented battery target (US2–3; FR-010, 014, 016).
 - **SC-006**: Explicit Stop Linux remains stopped across reboot and wake callbacks; explicit start recovers enabled work. Android Active apps Stop separately suppresses continuous backend recovery while already configured scheduled jobs still execute. Explicit re-enablement restores continuous operation; ordinary Android process death continues to recover automatically. Opt-out releases continuous availability resources; guest removal or application uninstall on a disposable installation does not trigger a new install. User files, keys, schedules and service definitions survive app update (US3; FR-008, 010, 013).
-- **SC-007**: Evidence establishes a minimal existing-tool integration satisfying SC-001–006 in the actual guest, with no duplicated scheduling/service authority; both build flavors respect declared permissions and existing installation behavior. A documented dependency name or passing isolated unit test is insufficient (FR-014–016).
+- **SC-007**: Actual reuse comparison and differential tests establish the supported M0–M4 compatibility profile; all SC-001–006 pass on the migrated target, with a single unit/activation authority and no duplicated scheduler. Both build flavors respect permissions and existing installation behavior. Any subsequently authorized M5–M7 extension retains the earlier tests and passes its own reference cases (FR-014–016).
 
 ## Assumptions
 
-- The target is the existing unrooted Android device, not a replacement environment. Read-only authenticated SSH on 2026-12-12 confirmed an aarch64 guest with fcron 3.4.1-1 and s6 2.15.1.1-1 already installed, the standard s6 service directory present, and s6, Dropbear and cloudflared processes running; no fcron daemon was observed. This establishes the installed candidates, not timer or restart correctness. The installed Omalauncher version, Android version, OEM power rules, PRoot version and actual package compatibility must still be captured in the validation fixture before implementation.
+- The target is the existing unrooted Pixel 10, Android 17/API 37, aarch64 Arch guest, real account oma, systemd 262.2-1-arch and s6 2.15.1.1 installed. Verify the actual revision, Android/PRoot version, OEM power policy and package versions again before each acceptance run.
 - A reboot acceptance begins after first unlock of credential-encrypted storage. Power-off, absent network, explicit Android force-stop and OS-imposed denial are real boundaries; no root-only bypass is authorized.
-- Off/Scheduled jobs/Always available are proposed delegated host-policy labels/defaults; the exact Android native control presentation remains consistent with existing Settings > Linux. No new scheduler administration surface is authorized.
+- Off/Scheduled jobs/Always available are the shipped host-policy labels/defaults; the exact Android native control presentation remains consistent with existing Settings > Linux. No new scheduler administration surface is authorized.
 - Prefer the already deployed authenticated SSH/tunnel configuration; actual paths and credentials stay on their owning device. Do not publish key material.
 - A deferrable job may run late under Doze; neither Android dispatch nor arbitrary shell effects provide an exactly-once or exact wall-clock delivery guarantee. No additional performance target is imposed.
 
 ## Architecture and dependency constraints
 
+**The compatibility manager is the selected architecture.** A patched fcron daemon plus a parallel timer bridge is not the target. Use literal systemd files and commands, with a bounded, documented compatibility profile whose meaning is supplied by systemd 262. The compatibility manager is a standalone Linux component with an independent test/build target. Android remains its host lifecycle and power adapter, never a unit parser or recurrence engine.
+
 | Concern | Authority |
 |---|---|
-| Calendar syntax, enablement, deadline calculation, persistent missed-run behavior, dispatch | Existing Linux scheduler |
-| Service definitions, restart, process status, logs | Existing Linux service manager |
-| Boot, process recreation, power/wake-up, connectivity | Android |
-| Guest initialization, lifecycle adapter, host policy | Omalauncher |
+| Unit-file grammar and duration/calendar evaluation | Reused systemd parser/evaluator or verified compatible library |
+| Unit loading, enablement, service activation and timer lifecycle | One systemd-compatible guest manager |
+| Process supervision, exit observation and log capture | Selected existing supervisor or reused compatible manager |
+| Durable timer activation timestamps | Guest manager, following systemd semantics |
+| Boot, process recreation, power/wake eligibility, connectivity | Android |
+| Shared PRoot initialization and host policy | Omalauncher |
 
-The launcher consumes the shared runtime. Android boot, lifecycle and wake events enter the existing guest initialization/PRoot API; the scheduler provides a next-deadline hook back to Android; the standard service manager runs the daemon commands. A single authoritative native scheduler and a single chosen service manager are sufficient. No launcher-owned cron parsing, generic init clone, additional job DB, scheduling algorithm, per-daemon supervision, retry queue or log rotation.
+A guest manager can be used independently of Android, with a host adapter that carries only computed deadlines, wake class, dispatch identity and active finite work. No competing service state or schedule registry. A scheduled-only activation does not start the continuous server target. A manager running in an ordinary interactive session may supervise enabled services without the continuous Android wake lock.
 
-### Standard interfaces and selection gate
+### Literal user interface
 
-Investigate real compatible systemd timer and service semantics first (not merely a tool that parses unit files). Under PRoot the app lacks the privileged kernel/PID 1/cgroup environment of a normally booted systemd Linux host. [docker-systemctl-replacement](https://github.com/gdraheim/docker-systemctl-replacement) implements systemctl-like container operations. The complete 7,462-line [systemctl3.py at 15a25095](https://github.com/gdraheim/docker-systemctl-replacement/blob/15a2509551306789afbba32a47360365355a9bc4/files/docker/systemctl3.py), inspected on 2026-12-12, contains no OnCalendar, Persistent=, WakeSystem, list_timers or list-timers implementation; the occurrences of timers.target are target/alias mappings. Do not select this revision as the timer engine. Consider another existing implementation only with concrete evidence of the required semantics, including behavior under PRoot. If a reusable implementation supports the complete behavior, use actual files and standard tools:
+Use the guest system-style unit namespace initially: supported local units in `/etc/systemd/system`, conventional target `.wants/` symlinks and standard `systemctl` command syntax. Resolve supported explicitly referenced units using the documented load order. The scoped targets initially are `multi-user.target` and `timers.target`; do not boot the distribution's complete OS target tree. An unsupported enabled unit or required dependency is reported and not executed. The compatibility client is an explicitly installed reversible PATH-shadowing `systemctl` (e.g. `/usr/local/bin/systemctl`); leave pacman-owned binaries, actual `systemd-analyze` and `/sbin/init` untouched. Do not modify an occupied user path without resolving ownership. User-manager mode is not advertised unless tested; no extra user-facing command hierarchy or registration file.
 
 ```ini
-# backup.timer
+# /etc/systemd/system/backup.service
 [Unit]
-Description=Scheduled backup
-[Timer]
-OnCalendar=hourly
-Persistent=true
-WakeSystem=true
-[Install]
-WantedBy=timers.target
-```
-
-```ini
-# backup.service
+Description=Back up the guest
 [Service]
 Type=oneshot
 ExecStart=/root/bin/backup.sh
 ```
 
 ```ini
-# cloudflared.service
+# /etc/systemd/system/backup.timer
+[Unit]
+Description=Scheduled backup
+[Timer]
+OnCalendar=hourly
+Persistent=true
+[Install]
+WantedBy=timers.target
+```
+
+```ini
+# /etc/systemd/system/cloudflared.service
+[Unit]
+Description=Existing authenticated tunnel
 [Service]
+Type=simple
 ExecStart=/usr/bin/cloudflared tunnel run oma
 Restart=always
-RestartSec=5
+RestartSec=5s
 [Install]
 WantedBy=multi-user.target
 ```
 
-Use conventional `systemctl daemon-reload`, `enable --now backup.timer`, `list-timers`, `status` and `disable --now` where that implementation actually supports them. For `WakeSystem=true`, validate a wake-up host mechanism, not just parsing the flag. `OnBootSec=` is a native monotonic deadline relative to boot, not an invented boot-only job. Consult [systemd.timer(5), v251](https://www.freedesktop.org/software/systemd/man/251/systemd.timer.html) and [systemd.service(5)](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html).
+Use the deployed Dropbear foreground command, working directory, environment, keys and tunnel configuration from the existing service definitions, not an illustrative replacement OpenSSH command or new credentials. A wake-enabled timer may add `WakeSystem=true` once M4 supports the platform wake capability. The same unit grammar is used before and after host integration.
 
-If no existing compatible systemd solution passes, use real [fcron](https://fcron.free.fr/) with `fcrontab -e`, ordinary cron syntax plus fcron's documented native options:
-
-```cron
-&bootrun */30 * * * * /root/bin/sync.sh
-&bootrun 0 3 * * * /root/bin/backup.sh
-&bootrun 0 * * * * /root/bin/sync.sh
+```sh
+systemctl daemon-reload
+systemctl enable --now cloudflared.service backup.timer
+systemctl status cloudflared.service backup.service backup.timer
+systemctl list-timers --all
+systemctl disable --now backup.timer
 ```
 
-These are independent examples (the first and third are alternative sync schedules, not two jobs to install together). Fcron supports subdaily calendar entries and missed-run handling, unlike traditional anacron's day-based scheduling. Use the native spool and existing `fcrontab` commands. [fcrontab(5)](https://man.archlinux.org/man/fcrontab.5.en) defines `bootrun`, `runatreboot`, `runatresume`, and uptime entries. [fcrondyn(1)](https://man.archlinux.org/man/fcrondyn.1.en) provides `fcrondyn -x ls` with the scheduler-computed SCHEDULE field in the host timezone. [fcron(8)](https://man.archlinux.org/man/fcron.8) supplies foreground operation (`-f`), native reload notifications, state-saving shutdown and Linux suspend handling. Investigate the native dynamic control protocol or minimal next-deadline notification hook, including re-arm after edits/reload and restart, rather than independently parsing a table. Validate actual identity/account/PAM/spool requirements and state retention during Android idle/recovery; Linux suspend detection is not evidence of Android Doze compatibility. A one-shot native due-work invocation may be useful only if native persistence, deadline export and dispatch semantics are verified.
+The initial scope supports the following milestone profiles cumulatively. Each profile is a contract for accepted directives and commands, not an assertion of full systemd compatibility. Unsupported options, unit types, security/identity controls and explicit dependencies fail closed with unit/key/location and a nonzero exit; never ignore a security restriction, silently downgrade a type, apply an implicit shell, or pretend to honor unsupported properties. Purely descriptive metadata such as Description and Documentation can be retained/displayed without operational effect.
 
-With fcron, prefer the already existing laptop s6 changes (not yet in fork HEAD at baseline): `GuestServices.kt`, Runtime/Proot integration, `~/.config/omalauncher/services/` ordinary s6 scan directories, executable run files, `s6-svscan`, `s6-svscanctl` and real app UID (`fakeRoot=false`). It currently logs supervisor exit; add actual restoration of the supervisor through the host lifecycle. Use standard `s6-svc`/`s6-svstat` and native logging. In particular, `s6-svc -D` and `s6-svc -U` persist down/up intent through the service directory's native state; a restored scan must honor it. See [s6-svc](https://skarnet.org/software/s6/s6-svc.html). With actual systemd, use standard service enable/disable and start/stop; disabling a service does not in itself forbid other explicit native activation paths. Supervisor and runit are mature non-PID-1 alternatives; Supervisor is available in [Arch Linux ARM](https://archlinuxarm.org/packages/aarch64/supervisor). Do not introduce two supervisors. If s6 proves unsuitable, the following existing Supervisor syntax illustrates the same intended process ownership:
+### Ordered compatibility milestones
 
-```ini
-[supervisord]
-nodaemon=true
-[program:sshd]
-command=/usr/bin/sshd -D -e
-autostart=true
-autorestart=true
-startsecs=3
-[program:cloudflared]
-command=/usr/bin/cloudflared tunnel run oma
-autostart=true
-autorestart=true
-startsecs=3
-```
+| ID | Supported behavior and concrete acceptance |
+|---|---|
+| M0 — Reuse selection | Pin and run the real upstream alternatives against the same harmless units on ordinary Linux and the target real-UID PRoot guest. Prefer extending initd if its standalone manager, native command parsing, reaping, process cleanup and restart semantics pass or can be repaired more simply than an s6-backed adapter. Compare actual s6 adapter and real systemd user-manager feasibility; select one with a written code-level reuse/delta comparison and executable fixture. No third hand-written supervisor. |
+| M1 — Services | `[Unit] Description`; `[Service] Type=simple/oneshot`, `ExecStart`, `ExecStop`, `WorkingDirectory`, `Environment`, `Restart=no/on-failure/always`, `RestartSec`, `RemainAfterExit`, applicable start/stop timeout and start-limit defaults/overrides. Standard command quoting/escaping and supported environment expansion, no shell unless explicit; reject unsupported command prefixes and specifiers. Enforce systemd's invalid oneshot restart combinations. Test successful/failed starts, repeated start while active, failed executable, normal/nonzero/signal exit, restart delay/rate limit, deliberate stop suppressing restart, stop timeout and process-tree cleanup; exit/status/log evidence. Provide user-inspectable service logs and exit results in the core profile; native logging backend, status including recent output, and documented log inspection are mandatory, not deferred to M7. |
+| M2 — Administration | `start`, `stop`, `restart`, `enable`, `disable`, `status`, `is-active`, `is-enabled`, `list-units`, `list-unit-files`, `daemon-reload`, `--now`; support `WantedBy=multi-user.target/timers.target` as scoped target anchors (general dependency graph is M6). Persist standard symlinks, not a second enablement DB; enable/disable and runtime start/stop remain distinct. Compare exit codes and state transitions on real systemd. The user can inspect service stdout/stderr and completion/exit result via the native status and documented existing log facility without using Android logcat or a custom UI. Reload validates an entire relevant config transaction, preserves running units until explicit start/restart/stop as systemd specifies, and reports unsupported configuration. Restore enabled units without duplicates after manager death; do not treat disable as a mask. |
+| M3 — Calendar timers | `[Timer] OnCalendar=` (multiple/reset semantics), `Persistent=`, `Unit=` (same-stem default), `AccuracySec=` including the systemd default window, `WakeSystem=false` default, native `list-timers --all`, start/stop/enable/disable/reload for timers, and `clean --what=state` for inactive timer state. Test hourly, daily, weekday, explicit zone, DST, leap date, fractional timestamp, invalid and no-future expression, edits/removal, active-service non-overlap, coalesced missed active timer events and persistent catch-up once. Nonpersistent inactive timers do not catch up. Explicit `WakeSystem=true` is unavailable until M4 host support, not silently treated as false. Nonzero RandomizedDelaySec and other unsupported scheduling directives are rejected until actually implemented; no independent calendar parser. |
+| M4 — Host integration and migration | Reuse shipped lifecycle; ordinary and opted-in wake dispatch, actual host alarm capability for `WakeSystem=true` with permission/idle semantics and explicit unavailable state, permission denial/revoke/regrant; finite dispatch without continuous server target, boot/unlock/update and clock/zone reconciliation, explicit/OS stop distinction; migrate existing service ownership reversibly, preserve rootfs/config/keys/crontabs, verify all SC-001–007 on the real device and both builds, including actual guest-accessible service and scheduled-job logs, deadline/dispatch/activation/exit evidence and interrupted execution. |
+| M5 — Relative timers | `OnBootSec`, `OnActiveSec`, `OnUnitActiveSec`, `OnUnitInactiveSec`; evaluate time spans using reused semantics, correct activation/completion anchors, repeated/reset and calendar+monotonic unions; distinguish host boot from manager restart and CLOCK_MONOTONIC vs CLOCK_BOOTTIME for WakeSystem. Check elapsed OnBootSec, reactivation, sleep and no spurious replay with real systemd oracle. |
+| M6 — Dependency graph | General bounded `After`, `Before`, `Requires`, `Wants`, ordinary `.target` membership and ordering. Compare transitive activation, independently ordered units, required vs wanted failure, cycle detection, restart/stop consequences and finite wake dependency closure. No implicit privileged OS targets. |
+| M7 — Expanded profile | Standard drop-in precedence/reset, template instances, the explicitly documented specifier subset, supported transient `systemd-run` service forms and optional expanded log-query compatibility (basic guest-accessible status and log inspection already required at M1–M4; no journald reimplementation). Test real unit resolution, quoting/specifiers, override/instance isolation and transient completion; reject other flags/directives. |
 
-Use the actual deployed SSH command and configured tunnel instead of blindly applying these illustrative commands; retain its authentication, keys and port.
+M0–M4 deliver the original requested phone capability; M5–M7 retain the proposed ordered compatibility roadmap, not active implementation commitments: activate a later profile only for a demonstrated concrete use case, with explicit scope and tests. The original request ends at the M4 gate; neither the roadmap nor a generic dependency/template/transient-unit implementation is a release prerequisite. Implement any dependency handling actually required by the original service/timer fixtures at M1–M4, without deferring those use cases to M6. Unsupported features remain explicit at each milestone; use actual units from the earlier milestone as regression fixtures.
+
+### Existing components and selection
+
+[initd at a19238fd](https://github.com/EdwardLab/initd/tree/a19238fd4399d5aee2a98c6080801547ce835d49) (MIT, Go) is the first candidate. Its source contains a service manager, client/server socket, parser, process/restart state and service administration. It has no timer parser or list-timers implementation, silently ignores some sandbox/security keys in parser/unit.go and treats unsupported service types as simple in service/service.go. Strict rejection, not such fallback, is required. Remove/disable privileged init, shutdown, reboot, mount and console management in standalone profile. Evaluate its actual supervision and socket authorization under real UID PRoot before selection. The alternative is a narrow compatibility front end on the existing s6 installation; [s6 unit conversion guidance](https://skarnet.org/software/s6/unit-conversion.html) identifies real differences in restart, oneshot, ExecStop and graph handling. Reuse service supervision rather than implementing a third manager; only one owner for a given process.
+
+Use the actual installed systemd 262 calendar evaluator, not a new recurrence engine: the phone's `systemd-analyze calendar --base-time="2026-12-12 12:00:00 UTC" --iterations=2 "Mon..Fri 09:00 UTC"` returned December 14 and 15 at 09:00 UTC; timespan 5s returned 5,000,000 microseconds. The actual binary rejected calendar `--json=short`. Use the real guest timezone for implicit-zone expressions and a stable locale, decode absolute timestamps with explicit zone/UTC when supplied, version-test human-readable output (including none/invalid/subseconds), or use a narrowly licensed extraction of upstream systemd evaluator with differential tests. Do not assume JSON, force UTC for local calendar semantics, shell-interpolate expressions or implement a second evaluator. A library such as [go-systemd unit](https://github.com/coreos/go-systemd/tree/main/unit) in Go, or [systemd-unit-edit](https://docs.rs/systemd-unit-edit/0.1.4/systemd_unit_edit/) in Rust provides established syntax support; select one appropriate to chosen backend, rather than bringing in two languages for the same job.
+
+Use [systemd.service](https://www.freedesktop.org/software/systemd/man/262/systemd.service.html), [systemd.unit](https://www.freedesktop.org/software/systemd/man/262/systemd.unit.html), [systemd.timer](https://www.freedesktop.org/software/systemd/man/262/systemd.timer.html), [systemd.time](https://www.freedesktop.org/software/systemd/man/262/systemd.time.html), [systemctl](https://www.freedesktop.org/software/systemd/man/262/systemctl.html) and [systemd-analyze](https://www.freedesktop.org/software/systemd/man/262/systemd-analyze.html) as the versioned behavioral oracle. Test identical literal unit files against actual systemd 262 in an isolated Linux VM/container with a real running manager, then the candidate standalone manager. Compare observable status/exit/activation/restart ordering and timestamp semantics, using documented timing tolerances, not byte-identical diagnostic prose. Reject any unsupported feature instead of silently mapping it. Real phone lifecycle acceptance remains independent of differential tests.
+
+### Explicit non-goals
+
+No PID1 boot duties, mounts, cgroups, device management, logind, journald clone, D-Bus daemon clone, PAM/UID escalation, arbitrary distro boot, socket/path/mount units, full isolation sandbox, host reboot/poweroff commands, or general systemd compatibility claim. No proprietary unit language, custom recurrence engine, per-daemon Kotlin supervisors, separate fcron bridge, duplicate enablement database, or new timer management UI. Security-related unsupported directives fail closed. All processes are the same actual unprivileged Android app identity; do not claim separate Unix user security that PRoot cannot provide.
 
 ### Android host integration
 
-Baseline fork revision [063d99d4](https://github.com/dzackgarza/omalauncher/tree/063d99d4f1c6ee3153a74ddb34c2d79fd7109b6e). Current `LinuxService` returns `START_NOT_STICKY`, uses process-local `wanted`, watches bootstrap state, and does not restore the runtime independently. `App` lazily owns Runtime, `MainActivity` invokes `Runtime.start()`; `Runtime.withService` starts foreground service and bootstraps PRoot; `setService` logs failed background starts. The manifest declares `specialUse` but lacks explicit boot and wake-lock permissions. `Proot` supplies normal `--kill-on-exit` and app-launch `keepChildren` semantics; [architecture](https://github.com/dzackgarza/omalauncher/blob/063d99d4f1c6ee3153a74ddb34c2d79fd7109b6e/docs/ARCHITECTURE.md) states guest processes die with the app. Reuse these mechanisms rather than starting detached processes. `SessionBus` already has a specialized D-Bus restart loop; no generalization into a bespoke per-service manager is warranted.
+The shipped lifecycle baseline [15d40e1](https://github.com/dzackgarza/omalauncher/commit/15d40e14f2cdda747c5626afe477259f50933800) has the shared headless runtime, sticky foreground service, boot receiver, policy and s6 lifecycle. Keep those working paths. Replace only the guest manager adapter and deadline integration that the new manager actually needs. Use existing Proot process-tree cleanup, LinuxDns default-network callback and durable explicit stop. Baseline Android features must be tested again with the compatibility manager, including first-unlock restoration and headless scheduled-only wake.
 
 | Existing touchpoint | Required integration |
 |---|---|
@@ -198,7 +214,7 @@ Baseline fork revision [063d99d4](https://github.com/dzackgarza/omalauncher/tree
 | `app/src/main/kotlin/dev/omalauncher/LinuxService.kt` | Sticky opted-in restoration with persisted desired state and null-intent handling; timely foreground notification. |
 | `App.kt`, `Runtime.kt`, `MainActivity.kt` in same package | One shared headless startup/stop/remove path independent of activity creation; ensure failed FGS starts are not treated as a running backend. |
 | `linux/Proot.kt`, existing `GuestServices.kt` integration | Foreground process execution, native manager lifetime, actual UID, process-tree cleanup. |
-| Android boot receiver and selected OS work/alarm adapter | Reconstruct enabled runtime and native deadline registration after boot/unlock/update; dispatch eligible wake events through shared path. |
+| Android boot receiver and selected OS work/alarm adapter | Reconstruct enabled runtime and guest-manager deadline registration after boot/unlock/update; dispatch eligible wake events through shared path. |
 | `ui/settings/LinuxScreen.kt`, existing settings/permission UI and localized strings | Host policy and effective availability controls only. |
 | `linux/LinuxDns.kt` | Reuse default-network callback and existing guest DNS updates. |
 
@@ -208,19 +224,18 @@ Retain `specialUse` if valid for supported SDK and distribution requirements. An
 
 For connectivity, use existing default-network DNS synchronization and shared network namespace. Cloudflared initiates outbound QUIC/UDP or HTTP/2/TCP to port 7844 and has protocol fallback ([Cloudflare tunnel connectivity prechecks](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/troubleshoot-tunnels/connectivity-prechecks/), [run parameters](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-run-parameters/)). Reconnect after handoff/coverage recovery. An Android-native [always-on VPN](https://developer.android.com/develop/connectivity/vpn#always-on), such as Tailscale, may transfer tunnel lifecycle to Android; it does not replace guest service lifecycle. Preserve the existing authenticated transport by default.
 
-### Reuse survey and evidence requirement
+### Reuse and migration evidence
 
-| Candidate | What it already owns | Limitation to verify |
-|---|---|---|
-| Current Omalauncher plus fcron/s6 | Native scheduling and supervision; no fork for configuration alone | Android process restoration and eligible wake/Doze behavior must actually pass. |
-| Existing systemd-compatible dependency | Familiar unified units/commands | Full required timer + service behavior under PRoot, not a command shim. |
-| [Termux:Boot](https://github.com/termux/termux-boot) and [termux-services](https://github.com/termux/termux-services) | Boot scripts, wake locks, SSH and runit | Separate app sandbox; investigate reusable lifecycle pattern, not a replacement guest. |
-| [ServerBox](https://github.com/madeye/ServerBox) | PRoot server, screen-off wake/Wi-Fi locks, boot, restart, guest autostart hooks | GPLv3 UserLAnd derivative, separate rootfs; inspect code/license and actual cellular behavior. |
-| Android always-on VPN | OS-managed tunnel | Does not restore guest SSH. |
-| External Android automation | OS scheduling and actions | No established stock headless entry into private Omalauncher guest. |
-| Minimal upstream lifecycle extension | Existing Omalauncher FGS/PRoot/rootfs | Necessary only if no existing no-fork route passes all acceptance. |
+| Candidate | Disposition |
+|---|---|
+| Actual systemd manager | Systemd 262.2-1-arch is installed, systemctl --user reported offline; offline is not impossibility. M0 tests a disposable actual manager if viable without privileged host capabilities. Reuse its real evaluator regardless. |
+| initd | First candidate to extend, subject to M0. |
+| Existing s6 | Demonstrated service backend at [15d40e1](https://github.com/dzackgarza/omalauncher/commit/15d40e14f2cdda747c5626afe477259f50933800); reuse if compatibility adapter is simpler, preserve existing native service definitions and their disable state throughout migration. |
+| docker-systemctl-replacement | Inspected revision [15a25095](https://github.com/gdraheim/docker-systemctl-replacement/blob/15a2509551306789afbba32a47360365355a9bc4/files/docker/systemctl3.py) lacks the required calendar timer engine. |
+| fcron + s6 | Superseded implementation path. Nonprivileged fcron build and isolated native suite worked; patched fcron host adapter and full Android acceptance not completed. Preserve existing user crontabs and uncommitted work; do not continue building this backend for the revised feature. |
+| Termux:Boot/services, ServerBox, native VPN, external automation | Existing lifecycle prior art only. Separate guest sandboxes or VPN transport do not satisfy same-rootfs service restoration; see original issue discussion. |
 
-Inspect actual dependency source/version and demonstrate compatibility before selecting it. A systemd emulation layer, new timer DSL, extra app-owned job database, independent cron-utils recurrence layer or per-daemon lifecycle mechanism is outside scope. The existing fcron+s6 path is the fallback **only if it actually meets the required behavior**. If the integration fails, repair at the established scheduler/host boundary; do not silently weaken timer or service semantics.
+The original Android service work is already published and has actual evidence for ordinary process death, supervisor/daemon restart, native disable/re-enable, SSH/PTY and cellular handoff. It is not evidence that the new compatibility manager passes these checks. The original uncommitted fcron implementation is preserved in its checkout, with native run 9186e81a blocked on the revised architecture. Previous experimental phone fcron installation and temporary test table require cleanup using the original saved table/fixture records (verify current table before restoring, preserve any subsequent user changes). Do not uninstall the guest, overwrite real crontabs, or disable working remote access just to change the design. New spec work does not modify the deployed phone. See research.md and the migration contract in contracts/background.md.
 
 ## Acceptance evidence and traceability
 
@@ -228,11 +243,11 @@ All cases are end-to-end on the actual phone, with remote SSH from the establish
 
 | Evidence case | Requirement / story |
 |---|---|
-| Native scheduler syntax and actual script execution; calendar catch-up; native boot/resume options; enable/disable and edits; no duplicate dispatch; clock/time-zone and restarts | FR-002–005,014; US2.1–5, US3.8; SC-001,004 |
+| Literal unit syntax and actual script execution; calendar catch-up and active resume; M5 relative timer clocks separately; enable/disable and edits; no duplicate dispatch; clock/time-zone and restarts | FR-002–005,014; US2.1–5, US3.8; SC-001,004 |
 | Remote key-authenticated shell and PTY while display locked for several hours; cellular-only; handoff; UDP fallback where applicable; full outage recovery | FR-001,010–012; US1.1–2; SC-002 |
 | Kill daemon, supervisor, ordinary Android process separately; destroy activity; reboot/unlock; APK update; preserve rootfs/keys/configs; independently defined service with native status/restart/disable/re-enable across restarts | FR-006–009,013; US1.3–7; SC-003 |
 | Normal sleep between jobs, bounded job wake locks, explicit continuous availability and battery-policy evidence, no screen wake | FR-010,016; US2.6, US3.1,3,5; SC-005 |
 | Explicit in-app stop dominates boot, alarm and sticky recovery; Active apps Stop with outstanding wake permits scheduled jobs but no continuous SSH/tunnel; explicit re-enable; ordinary process death still recovers; opt-out; Linux absent; user config preserved | FR-008,009,013,014; US3.1–7; SC-006 |
-| Actual reuse comparison and proof of compatibility; minimal Android adapter; no duplicated ownership; both flavors and existing installation | FR-014–016; SC-007 |
+| Actual reuse comparison, real-systemd differential fixture, strict unsupported-directive errors, reversible migration and proof of compatibility; minimal Android adapter; no duplicated ownership; both flavors and existing installation | FR-014–016; SC-007 |
 
-This specification records the full design intent. It does not assert that the chosen dependency, Android lifecycle or on-device feature has already passed implementation acceptance. Independent review of the specification is a separate gate in the existing native run.
+This specification records the full design intent. It does not assert that the chosen dependency, Android lifecycle or on-device feature has already passed implementation acceptance. This respecification does not authorize removing any deployed service or user data. The revised implementation is gated by M0–M4 and all SC-001–007.
