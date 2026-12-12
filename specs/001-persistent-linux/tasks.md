@@ -2,7 +2,7 @@
 
 **Input**: [spec.md](spec.md), [plan.md](plan.md), [research.md](research.md), [integration contract](contracts/background.md).
 
-The complete feature is the requested delivery, not any individual unit. All acceptance conditions in SC-001–007 remain binding. Use the existing Gradle focused test selection and upstream CI; retain actual commands, exit results and source revisions in the native run. No application test or baseline may be weakened.
+The complete feature is the requested delivery, not any individual unit. All acceptance conditions in SC-001–007 remain binding. Use the existing Gradle focused test selection and upstream CI; record the actual guest/SDK/device fixture before device-dependent work; retain actual commands, exit results and source revisions in the native run. No application test or baseline may be weakened.
 
 ## Phase 1: Persistent services and host control (US1, US3)
 
@@ -25,9 +25,9 @@ Paths: patches/fcron/**, scripts/build-guest-fcron.sh, scripts/test-guest-fcron.
 ## Phase 3: Complete acceptance
 
 ### Unit 3: T007
-Paths: specs/001-persistent-linux/tasks.md, docs/ARCHITECTURE.md, README.md, app/src/main/**, app/src/test/**, patches/fcron/**, scripts/build-guest-fcron.sh, scripts/test-guest-fcron.sh
+Paths: specs/001-persistent-linux/tasks.md, docs/ARCHITECTURE.md, README.md, app/src/main/**, app/src/test/**, patches/fcron/**, scripts/build-guest-fcron.sh, scripts/test-guest-fcron.sh, scripts/test-persistent-linux.sh
 
-- [ ] T007 Verify all SC-001–007, including actual locked screen for several hours, cellular-only transition, loss/recovery, ordinary Android process death, supervisor and daemon recovery, system Active apps Stop vs explicit Linux Stop, reboot after first unlock, APK upgrade without reinstall, native disable/enable, deep Doze and eligible dispatch, both build flavors, measured battery cost and actual shell/PTY. Preserve existing configuration; record actual fixture and revision-correlated logs at issue #1. Correct any discovered implementation gaps. Acceptance: complete physical-device and existing CI evidence (FR-014–016), not a declaration.
+- [ ] T007 Deliver a runnable scripts/test-persistent-linux.sh physical-device acceptance harness; verify all SC-001–007, including actual locked screen for several hours, cellular-only transition, loss/recovery, ordinary Android process death, supervisor and daemon recovery, system Active apps Stop vs explicit Linux Stop, reboot after first unlock, APK upgrade without reinstall, native disable/enable, deep Doze and eligible dispatch, both build flavors, measured battery cost and actual shell/PTY. Preserve existing configuration; perform destructive removal/uninstall only in a disposable secondary installation; record actual fixture and revision-correlated logs at issue #1. Correct any discovered implementation gaps. Acceptance: complete physical-device and existing CI evidence (FR-014–016), not a declaration.
 
 ## Dependencies
 
