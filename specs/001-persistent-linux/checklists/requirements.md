@@ -8,7 +8,7 @@
 - [x] Same-rootfs authenticated SSH/PTY, daemon/manager/app recovery, boot/update, cellular/outage, actual deep idle and measured battery acceptance retained.
 - [x] Reversible migration and previous test-fixture reconciliation; no deletion of user files or concurrent duplicate supervision.
 - [x] Plan, contract, data model, task IDs and milestones correspond to the specification and original issue.
-- [ ] Independent revised design/specification and coherence review recorded.
+- [x] Independent design, specification and cross-artifact coherence reviews accepted after PD-01/02 and SR-01/02 corrections, run affd374d.
 - [ ] Native delivery verified.
 
 All implementation acceptance remains open beyond the published original lifecycle evidence.
