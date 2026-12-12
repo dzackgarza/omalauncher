@@ -25,7 +25,7 @@ Paths: patches/fcron/**, scripts/build-guest-fcron.sh, scripts/test-guest-fcron.
 ## Phase 3: Complete acceptance
 
 ### Unit 3: T007
-Paths: specs/001-persistent-linux/tasks.md, docs/ARCHITECTURE.md, README.md, app/src/main/**, app/src/test/**, patches/fcron/**, scripts/build-guest-fcron.sh, scripts/test-guest-fcron.sh, scripts/test-persistent-linux.sh
+Paths: docs/ARCHITECTURE.md, README.md, scripts/test-persistent-linux.sh
 
 - [ ] T007 Deliver a runnable scripts/test-persistent-linux.sh physical-device acceptance harness; verify all SC-001–007, including actual locked screen for several hours, cellular-only transition, loss/recovery, ordinary Android process death, supervisor and daemon recovery, system Active apps Stop vs explicit Linux Stop, reboot after first unlock, APK upgrade without reinstall, native disable/enable, deep Doze and eligible dispatch, both build flavors, measured battery cost and actual shell/PTY. Preserve existing configuration; perform destructive removal/uninstall only in a disposable secondary installation; record actual fixture and revision-correlated logs at issue #1. Correct any discovered implementation gaps. Acceptance: complete physical-device and existing CI evidence (FR-014–016), not a declaration.
 
