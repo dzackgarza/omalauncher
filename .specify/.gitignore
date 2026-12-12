@@ -12,3 +12,6 @@ extensions/*/local-config.yml
 # Execution consent is stored separately in the user's local trust registry.
 integrations/packages/
 integrations/packages.json
+
+# Installer-owned Spec Kit executable assets; regenerate with the pinned CLI.
+/scripts/bash/
