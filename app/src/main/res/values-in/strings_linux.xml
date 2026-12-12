@@ -145,7 +145,6 @@
     <string name="linux_notification_removing">Menghapus Linux</string>
     <string name="linux_notification_running">Sesi Linux berjalan</string>
 
-    <!-- Another Android app shares a file, or text, to Linux: the card while it's copied into ~/Downloads, and how it went. -->
     <string name="share_in_saving">menyimpan ke linux…</string>
     <string name="share_in_saved">tersimpan di ~/Downloads</string>
     <string name="share_in_failed">tidak bisa menyimpannya ke linux</string>
@@ -229,4 +228,14 @@
     <string name="link_paused">dijeda. tidak ada perangkat yang bisa menjangkau perangkat ini dan perangkat ini tidak mengikuti yang lain sampai kamu melanjutkan.</string>
     <string name="link_activity">aktivitas</string>
     <string name="link_activity_none">belum ada</string>
+    <string name="linux_background">latar belakang</string>
+    <string name="linux_background_off">nonaktif</string>
+    <string name="linux_background_scheduled">tugas terjadwal</string>
+    <string name="linux_background_always">selalu tersedia</string>
+    <string name="linux_no_restore">tanpa mulai ulang otomatis</string>
+    <string name="linux_scheduler_unavailable">penjadwal tidak tersedia</string>
+    <string name="linux_backend_unavailable">layanan Linux tidak tersedia</string>
+    <string name="linux_power_restricted">s6 aktif · Android dapat menidurkan CPU</string>
+    <string name="linux_backend_active">s6 aktif · CPU tetap menyala dan memakai lebih banyak daya</string>
+    <string name="linux_battery_settings">setelan baterai</string>
 </resources>

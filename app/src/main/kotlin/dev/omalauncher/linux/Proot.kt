@@ -29,13 +29,8 @@ class Proot(
     val applications = File(home, ".local/share/applications")
     val launcherConfig = File(home, ".config/omalauncher")
 
-    /**
-     * A listable stand-in for /sys: apps may only read /sys/devices/system/cpu,
-     * and tools like btop abort when they can't walk the directories above it.
-     */
     private val sysDir = File(filesDir, "sys")
 
-    /** Stand-ins for /proc files Android hides from apps. */
     val procShim = ProcShim(File(filesDir, "proc"))
 
     @Volatile var graphicsEnv: List<String> = SOFTWARE_ENV
@@ -55,12 +50,6 @@ class Proot(
     private val fastLaneSource = File(nativeDir, "libfastpath.so")
     private val fastLane = File(rootfs, FAST_LANE.removePrefix("/"))
 
-    /**
-     * Where proot keeps the files behind hard links, which Android denies apps: each link is a symlink into here
-     * (--link2symlink, PROOT_L2S_DIR). Without it they sit next to the link, and a program that links a directory
-     * entry by entry (uv out of its cache) trips over them; links made before stay where they are and keep working
-     * (patches/proot/0004). Inside the rootfs, so they are on its filesystem and go when it does.
-     */
     private val linkStore = File(rootfs, "var/lib/proot/l2s")
 
     private val dataBinds =
@@ -73,10 +62,6 @@ class Proot(
             "$GUEST_HOME/.config/omarchy/backgrounds" to LauncherData.userBackgroundsDir(context),
         )
 
-    /**
-     * Android's Chinese, Japanese and Korean font, which the guest has none of (Arch's is ~300 MB).
-     * Absent on some devices; the guest then goes without, as before.
-     */
     private val cjkFont = File("/system/fonts/NotoSansCJK-Regular.ttc")
 
     private val fixedBinds = listOf("/tmp" to tmpDir, "/dev/shm" to tmpDir, GUEST_RUNTIME_DIR to runtimeDir) + dataBinds
@@ -85,7 +70,6 @@ class Proot(
 
     private val binds = fixedBinds + storageBinds
 
-    /** Android's CJK font is the one file bound: the rootfs has only its empty stand-in, which the built-in terminal failed to read as a font. */
     fun hostFile(guestPath: String): File {
         if (guestPath == GUEST_CJK_FONT && cjkFont.isFile) return cjkFont
         for ((guest, host) in binds) {
@@ -102,11 +86,6 @@ class Proot(
 
     val guestFs by lazy { GuestFs(::hostFile, ::guestVisible) }
 
-    /**
-     * Where a guest path that Linux or a widget names is on the Android side, as the guest sees it:
-     * `..` stops at /, links are followed inside the guest. Null for a link in a loop or out of the
-     * guest, so no path reaches the launcher's own files ([hostFile] is for paths of our own).
-     */
     fun guestFile(guestPath: String): File? = runCatching { guestFs.host(guestPath) }.getOrNull()
 
     fun guestPath(host: File): String? {
@@ -116,21 +95,16 @@ class Proot(
         return if (host.startsWith(rootfs)) "/" + host.relativeTo(rootfs).path else null
     }
 
-    /** Call once, before any guest runs. */
     fun prepare() {
         discardTmp()
         LauncherData.deleteTree(runtimeDir)
         runtimeDir.mkdirs()
-        // proot skips a bind whose host directory is missing, and the guest would then write into the rootfs.
-        // The empty mount points make the bound directories show up in listings of their parents.
         for ((guest, host) in dataBinds) {
             host.mkdirs()
             if (rootfs.isDirectory) File(rootfs, guest.removePrefix("/")).mkdirs()
         }
-        // Its mount point, so / lists it; Android 10 has none (an empty one is all that's left there).
         if (rootfs.isDirectory) storageMount.let { if (PhoneStorage.supported()) it.mkdirs() else it.delete() }
         releasePacman()
-        // An empty stand-in, so fontconfig lists the bound font when it reads the directory.
         if (rootfs.isDirectory) {
             val stub = File(rootfs, GUEST_CJK_FONT.removePrefix("/"))
             if (cjkFont.isFile) {
@@ -141,9 +115,6 @@ class Proot(
             }
         }
         for (sub in listOf("devices/system/cpu", "class", "block", "bus", "dev", "fs", "kernel")) File(sysDir, sub).mkdirs()
-        // The stand-in was bound over /usr/bin/bwrap, which left proot's empty mount point there; no package owned
-        // it, so pacman refused to install bubblewrap and everything needing it (glycin, so GTK apps). A real
-        // bwrap is never empty.
         File(rootfs, "usr/bin/bwrap").takeIf { it.isFile && it.length() == 0L }?.delete()
         File(filesDir, "bwrap-shim").delete()
     }
@@ -170,10 +141,6 @@ class Proot(
         }
     }
 
-    /**
-     * The bwrap stand-in (assets/bwrap-shim.sh): user namespaces are unavailable under proot, so the real one
-     * fails. glycin and Codex look for bwrap on PATH, where /usr/local/bin precedes the package's /usr/bin.
-     */
     fun managed(): List<Managed> =
         listOf(Managed.asset(context, "bwrap-shim.sh", File(rootfs, "usr/local/bin/bwrap"), Policy.Owned, executable = true)) +
             if (fastLaneSource.isFile) listOf(Managed(fastLane, Policy.Owned) { fastLaneSource.readBytes() }) else emptyList()
@@ -181,10 +148,13 @@ class Proot(
     private fun command(
         script: String,
         keepChildren: Boolean,
+        fakeRoot: Boolean,
     ): List<String> {
         return listOf(File(nativeDir, "libproot.so").path) +
             (if (keepChildren) emptyList() else listOf("--kill-on-exit")) +
-            listOf("--link2symlink", "-0", "-r", rootfs.path) +
+            listOf("--link2symlink") +
+            (if (fakeRoot) listOf("-0") else emptyList()) +
+            listOf("-r", rootfs.path) +
             procShim.binds.flatMap { (guest, host) -> listOf("-b", "${host.path}:$guest") } +
             listOf(
                 "-b", "/dev",
@@ -202,9 +172,6 @@ class Proot(
                 "TZ=${java.util.TimeZone.getDefault().id}",
                 "TERM=xterm-256color",
                 "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/root/.local/bin:/root/.local/share/mise/shims",
-                // mise's default npm installer hardlinks packages out of its store in ~/.cache/mise; under proot
-                // (--link2symlink) those become symlinks into the store, and `mise cache clear` after installs and
-                // updates then breaks them (Grok: "no platform binary installed"). npm copies the files.
                 "MISE_NPM_PACKAGE_MANAGER=npm",
                 "DISABLE_AUTOUPDATER=1",
                 "OPENCODE_DISABLE_AUTOUPDATE=1",
@@ -221,18 +188,10 @@ class Proot(
                 "MOZ_ENABLE_WAYLAND=1",
                 "SDL_VIDEODRIVER=wayland",
             ) + graphicsEnv +
-            // Only once the library is there: the dynamic linker complains on every start about one it can't find.
             (if (cpuPinning && fastLane.isFile) listOf("LD_PRELOAD=$FAST_LANE") else emptyList()) +
             listOf("/bin/sh", "-c", script)
     }
 
-    /**
-     * Kills every proot we started and every guest process: before the rootfs
-     * is deleted. A SIGKILLed proot doesn't take its tracees along
-     * (--kill-on-exit needs a clean exit); they run on untraced and spin, so
-     * they go too, found by their executable, proot's loader. Our own
-     * processes are the only ones whose /proc entries we can read.
-     */
     fun killAll() {
         val proot = File(nativeDir, "libproot.so").path
         val loader = File(nativeDir, "libproot-loader.so").path
@@ -244,26 +203,18 @@ class Proot(
         }
     }
 
-    /**
-     * A guest `sh -c [script]`, stderr merged into stdout. Needs [prepare] to have run; fails while Linux is [stopped].
-     *
-     * What the script leaves running is killed when it exits (--kill-on-exit), so a widget's or an agent's command
-     * can't pile up background processes. [keepChildren] is for launching an app: one whose launcher starts the real
-     * program and exits (VS Code's `code`) lost its window a moment after it opened. proot then stays until the last
-     * of them is gone, and exits with that one's status instead of the script's. [killAll] ends them like any other.
-     */
     fun process(
         script: String,
         keepChildren: Boolean = false,
+        fakeRoot: Boolean = true,
     ): ProcessBuilder {
         if (stopped) throw java.io.IOException("Linux is stopped")
-        return ProcessBuilder(command(script, keepChildren)).apply {
+        return ProcessBuilder(command(script, keepChildren, fakeRoot)).apply {
             environment().apply {
                 clear()
                 put("PROOT_LOADER", File(nativeDir, "libproot-loader.so").path)
                 put("PROOT_TMP_DIR", tmpDir.path)
                 put("LD_LIBRARY_PATH", nativeDir.path)
-                // The real path: proot compares it with the ones it resolved, and /data/user/0 is a symlink.
                 if (rootfs.isDirectory && (linkStore.isDirectory || linkStore.mkdirs())) put("PROOT_L2S_DIR", linkStore.canonicalPath)
                 if (!cpuPinning) {
                     put("PROOT_HOME_CPU", "off")

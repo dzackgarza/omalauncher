@@ -1,6 +1,9 @@
 package dev.omalauncher
 
 import android.app.ActivityManager
+import android.app.ApplicationExitInfo
+import android.os.Build
+import android.os.PowerManager
 import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.Configuration
@@ -22,6 +25,9 @@ import dev.omalauncher.linux.Agent
 import dev.omalauncher.linux.AgentStore
 import dev.omalauncher.linux.AudioBridge
 import dev.omalauncher.linux.Bootstrap
+import dev.omalauncher.linux.BackgroundPolicy
+import dev.omalauncher.linux.GuestServices
+import dev.omalauncher.linux.LinuxExit
 import dev.omalauncher.linux.EDIT_COMMAND
 import dev.omalauncher.linux.FILES_COMMAND
 import dev.omalauncher.linux.TERMINAL_COMMAND
@@ -87,6 +93,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
@@ -117,6 +125,9 @@ class Runtime(
     val themes = ThemeStore(context, proot, style, isLinux = { linux }, onConfigChanged = ::syncGuest)
     private val audio = AudioBridge(proot)
     private val sessionBus = SessionBus(proot)
+    private val guestServices = GuestServices(proot)
+    val supervisorStatus = guestServices.status
+    private val lifecycle = Mutex()
     private val openBridge = OpenBridge(context, proot, onOpenFiles = ::openFiles, onOpenVoice = ::openVoice, onEdit = ::edit)
     val agents = AgentStore(proot, text = { id, arg -> context.getString(id, arg) }, onChanged = ::syncGuest)
     val pacman = Pacman(context, proot)
@@ -130,10 +141,8 @@ class Runtime(
 
     val phoneFolders = PhoneFolders(context)
 
-    /** `omalauncher` in the guest; `phone` is its old name. */
     private val phoneBridge by lazy { PhoneBridge(context, proot, location, calendar, { widgets.airpods }, phoneFolders, { computerLink }, { deviceSync }, scope) }
 
-    /** Computers linked through the Omarchy plugin, over SSH to the guest. */
     val computerLink: ComputerLink by lazy { ComputerLink(context, proot, widgets, themes, scope, { deviceSync.devices.isNotEmpty() }).also { it.onPauseChanged = { deviceSync.pauseChanged() } } }
 
     val deviceSync: DeviceSync by lazy { DeviceSync(context, proot, { computerLink.phoneId }, { computerLink.paused }, scope) }
@@ -186,10 +195,10 @@ class Runtime(
     val terminalWindows = TerminalWindows(proot, scope)
     private var started = false
     private var prepared = false
+    private var guestReady = false
 
     private val prefs = LauncherData.prefs(context)
 
-    /** Installs from before Linux was optional count as done. */
     var launcherReady by mutableStateOf(prefs.getBoolean(SETUP_DONE, false) || bootstrap.wanted)
         private set
 
@@ -202,16 +211,109 @@ class Runtime(
     var linuxStopped by mutableStateOf(prefs.getBoolean(LINUX_STOPPED, false))
         private set
 
+    var backgroundPolicy by mutableStateOf(readPolicy())
+        private set
+
+    private var foreground = false
+    var interactive = false
+        private set
+    private val wakeLock = context.getSystemService(PowerManager::class.java)
+        .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Omalauncher:Linux")
+    var awake by mutableStateOf(false)
+        private set
+    var serviceFailed by mutableStateOf(false)
+        private set
+
+    private fun readPolicy(): BackgroundPolicy {
+        val policy = BackgroundPolicy.valueOf(prefs.getString(POLICY, null) ?: BackgroundPolicy.Off.name)
+        if (Build.VERSION.SDK_INT < 33 || policy != BackgroundPolicy.Always || linuxStopped) return policy
+        val exits = context.getSystemService(ActivityManager::class.java)
+            .getHistoricalProcessExitReasons(null, 0, 0).map {
+                LinuxExit(it.processName, it.timestamp, it.reason == ApplicationExitInfo.REASON_USER_REQUESTED, it.description)
+            }
+        val exit = LinuxExit.latest(exits, context.applicationInfo.processName, prefs.getLong(CONSUMED, 0), prefs.getLong(CHOSEN, 0))
+            ?: return policy
+        if (exit.ambiguous) Log.w(TAG, "Unclassified user-requested Linux exit: ${exit.description}")
+        val restored = policy.afterExit(exit, linuxStopped)
+        prefs.edit(commit = true) {
+            putString(POLICY, restored.name)
+            putLong(CONSUMED, exit.timestamp)
+        }
+        return restored
+    }
+
+    fun chooseBackground(policy: BackgroundPolicy) {
+        prefs.edit(commit = true) {
+            putString(POLICY, policy.name)
+            putLong(CHOSEN, System.currentTimeMillis())
+        }
+        backgroundPolicy = policy
+        updatePower()
+        if (linuxStopped || !bootstrap.isInstalled) return
+        setService(interactive || continuous)
+        if (!interactive && !continuous) stopHeadless()
+        if (interactive && linux && continuous) scope.launch { lifecycle.withLock { startSupervisor() } }
+    }
+
+    val continuous get() = backgroundPolicy.restore(bootstrap.isInstalled, linuxStopped)
+
+    fun canRestore(): Boolean {
+        if (linuxStopped || backgroundPolicy != BackgroundPolicy.Always || !proot.rootfs.isDirectory) return false
+        return bootstrap.isInstalled || (bootstrap.state.value == LinuxState.Checking && bootstrap.installedWhileStopped())
+    }
+
+    fun restoreLinux() {
+        if (canRestore()) setService(true)
+    }
+
+    fun foregroundChanged(active: Boolean, failed: Boolean = false) {
+        foreground = active
+        serviceFailed = failed
+        updatePower()
+        if (interactive) return
+        if (!active) {
+            stopHeadless()
+        } else if (continuous) {
+            scope.launch {
+                lifecycle.withLock {
+                    if (interactive || !continuous || !foreground) return@withLock
+                    prepareGuest { bootstrap.run() }
+                    if (!continuous && !interactive) setService(false)
+                }
+            }
+        }
+    }
+
+    private fun stopHeadless() {
+        scope.launch {
+            lifecycle.withLock {
+                if (!interactive && !(continuous && foreground)) withContext(Dispatchers.IO) { guestServices.stop() }
+            }
+        }
+    }
+
+    private fun updatePower() {
+        val hold = backgroundPolicy.keepAwake(
+            bootstrap.isInstalled,
+            linuxStopped,
+            foreground && !serviceFailed,
+            supervisorStatus.value == GuestServices.Status.Ready,
+        )
+        if (hold && !wakeLock.isHeld) wakeLock.acquire()
+        if (!hold && wakeLock.isHeld) wakeLock.release()
+        awake = wakeLock.isHeld
+    }
+
     private fun saveStopped(stopped: Boolean) {
         linuxStopped = stopped
-        prefs.edit { putBoolean(LINUX_STOPPED, stopped) }
+        prefs.edit(commit = true) { putBoolean(LINUX_STOPPED, stopped) }
+        updatePower()
     }
 
     init {
         proot.stopped = linuxStopped
-        // Saved, so removing Linux later doesn't bring the first-run screen back.
+        scope.launch { supervisorStatus.collect { updatePower() } }
         if (launcherReady) prefs.edit { putBoolean(SETUP_DONE, true) }
-        // Android's share sheet lists Linux only while it's installed; ShareInActivity's alias starts off
         scope.launch {
             bootstrap.state.collect { state ->
                 when (state) {
@@ -239,7 +341,6 @@ class Runtime(
         scope.launch {
             snapshotFlow { style.style[Style.ICON_PACK] }.drop(1).collect { androidApps.iconPack = it }
         }
-        androidApps.start()
         keyboard.onShortcut = { code ->
             when (code) {
                 KeyEvent.KEYCODE_ENTER -> true.also { terminal(null, "Terminal") }
@@ -250,7 +351,6 @@ class Runtime(
         wm.created = { window -> if (followsTerminalFont(window.appId)) terminalFont.track(window) }
         wm.focusGained = { window -> wm.zoom(window, terminalFont.catchUp(window)) }
         wm.openAppWindow = { handle ->
-            // Recents shows the activity's manifest label, not the task description's: hence the aliases in the manifest.
             val window = wm.windowByHandle(handle)
             val name = window?.let { displayName(it.appId, it.title) }
             openWindowTask(name, agentOf(window?.appId.orEmpty(), name), "omarchy://window/$handle")
@@ -280,6 +380,7 @@ class Runtime(
     fun start() {
         if (started) return
         started = true
+        androidApps.start()
         scope.launch {
             withContext(Dispatchers.IO) {
                 launcherFiles.sync()
@@ -292,14 +393,8 @@ class Runtime(
             if (launcherReady) scope.launch { themes.ensureRelease() }
             when {
                 !bootstrap.wanted -> bootstrap.run()
-                linuxStopped && bootstrap.installedWhileStopped() -> Unit
-                else -> {
-                    if (linuxStopped) {
-                        saveStopped(false)
-                        proot.stopped = false
-                    }
-                    runLinux { bootstrap.run() }
-                }
+                linuxStopped -> bootstrap.installedWhileStopped()
+                else -> runLinux { bootstrap.run() }
             }
         }
     }
@@ -333,15 +428,42 @@ class Runtime(
     }
 
     private suspend fun withService(work: suspend () -> Unit) {
+        if (linuxStopped) return
+        interactive = true
+        val sticky = continuous
         setService(true)
+        lifecycle.withLock {
+            if (linuxStopped) return
+            prepareGuest(work)
+            if (!sticky && continuous) setService(true)
+            if (bootstrap.isInstalled && !linuxStopped) onLinuxReady() else setService(false)
+        }
+    }
+
+    private suspend fun prepareGuest(work: suspend () -> Unit) {
         withContext(Dispatchers.IO) {
             if (!prepared) {
+                proot.killAll()
                 proot.prepare()
                 prepared = true
             }
         }
-        work()
-        if (bootstrap.isInstalled) onLinuxReady() else setService(false)
+        if (!guestReady) {
+            work()
+            if (!bootstrap.isInstalled || linuxStopped) return
+            withContext(Dispatchers.IO) {
+                proot.procShim.start()
+                dns.start()
+            }
+            guestReady = true
+        }
+        startSupervisor()
+    }
+
+    private suspend fun startSupervisor() {
+        if (backgroundPolicy.supervise(bootstrap.isInstalled, linuxStopped, interactive, foreground)) {
+            withContext(Dispatchers.IO) { guestServices.start() }
+        }
     }
 
     fun stopLinux() {
@@ -357,7 +479,13 @@ class Runtime(
                 sessionBus.stop()
                 computerLink.linuxChanged(false)
                 deviceSync.linuxChanged(false)
-                withContext(Dispatchers.IO) { proot.stop() }
+                lifecycle.withLock {
+                    withContext(Dispatchers.IO) {
+                        guestServices.stop()
+                        proot.stop()
+                    }
+                    guestReady = false
+                }
                 setService(false)
             }
     }
@@ -376,6 +504,8 @@ class Runtime(
 
     fun removeLinux() {
         if (!bootstrap.isInstalled || linuxJob?.isActive == true) return
+        saveStopped(true)
+        chooseBackground(BackgroundPolicy.Off)
         linuxJob =
             scope.launch {
                 linux = false
@@ -385,8 +515,15 @@ class Runtime(
                 sessionBus.stop()
                 computerLink.linuxChanged(false)
                 deviceSync.linuxChanged(false)
-                withContext(Dispatchers.IO) { proot.killAll() }
-                bootstrap.remove()
+                lifecycle.withLock {
+                    withContext(Dispatchers.IO) {
+                        guestServices.stop()
+                        proot.killAll()
+                    }
+                    bootstrap.remove()
+                    guestReady = false
+                    prepared = false
+                }
                 withContext(Dispatchers.IO) {
                     updates.forget()
                     agents.load()
@@ -400,8 +537,10 @@ class Runtime(
     }
 
     private fun setService(on: Boolean) {
-        // Android 12+ refuses a foreground service started from the background; the work then goes on without it.
-        runCatching { LinuxService.set(context, on) }.onFailure { Log.w(TAG, "cannot start the service", it) }
+        if (!on) interactive = false
+        serviceFailed = runCatching { LinuxService.set(context, on) }
+            .onFailure { Log.w(TAG, "cannot start the service", it) }.isFailure
+        if (serviceFailed) updatePower()
     }
 
     private fun syncGuest() {
@@ -427,10 +566,8 @@ class Runtime(
             )
             withContext(Dispatchers.IO) {
                 server.start()
-                proot.procShim.start()
                 openBridge.start()
                 phoneBridge.start()
-                dns.start()
             }
         } else {
             terminalFont.write()
@@ -491,7 +628,6 @@ class Runtime(
         terminalFont.update(metrics.density, context.resources.configuration.fontScale, scale, metrics.widthPixels)
     }
 
-    /** wl_output scales are integers. */
     private fun outputScale() =
         context.resources.displayMetrics.density
             .toInt()
@@ -636,8 +772,6 @@ class Runtime(
         if (app.exec == VOICE_COMMAND) return openVoice()
         if (app.terminal) return terminal(app.exec, app.name)
         if (app.exec == TERMINAL_COMMAND && builtInTerminal) return terminal(null, app.name)
-        // Single-instance apps exit on a second launch, showing nothing. Quickshell apps (App Finder) all share the
-        // app_id org.quickshell; their window title is their name.
         wm.appWindows
             .firstOrNull { (it.appId.isNotEmpty() && app.matches(it.appId)) || it.title.equals(app.name, ignoreCase = true) }
             ?.let { if (bringToFront(it)) return }
@@ -704,7 +838,6 @@ class Runtime(
         onExit: () -> Unit = {},
     ) = start(command, keepChildren = false, onExit)
 
-    /** Some apps' commands only start the app and exit. */
     fun launchApp(command: String) = start(command, keepChildren = true) {}
 
     private fun start(
@@ -737,5 +870,8 @@ class Runtime(
         private const val TAG = "runtime"
         private const val SETUP_DONE = "setup_done"
         private const val LINUX_STOPPED = "linux_stopped"
+        private const val POLICY = "linux_background"
+        private const val CONSUMED = "linux_exit_consumed"
+        private const val CHOSEN = "linux_policy_chosen"
     }
 }

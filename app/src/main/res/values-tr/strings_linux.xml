@@ -233,4 +233,14 @@
     <string name="link_paused">duraklatıldı. sen sürdürene kadar hiçbir cihaz buna ulaşamaz ve bu cihaz hiçbirini izlemez.</string>
     <string name="link_activity">etkinlik</string>
     <string name="link_activity_none">henüz yok</string>
+    <string name="linux_background">arka plan</string>
+    <string name="linux_background_off">kapalı</string>
+    <string name="linux_background_scheduled">zamanlanmış işler</string>
+    <string name="linux_background_always">her zaman erişilebilir</string>
+    <string name="linux_no_restore">otomatik yeniden başlatma yok</string>
+    <string name="linux_scheduler_unavailable">zamanlayıcı kullanılamıyor</string>
+    <string name="linux_backend_unavailable">Linux hizmetleri kullanılamıyor</string>
+    <string name="linux_power_restricted">s6 çalışıyor · Android işlemciyi uykuya alabilir</string>
+    <string name="linux_backend_active">s6 çalışıyor · işlemci uyanık kalır ve daha fazla pil tüketir</string>
+    <string name="linux_battery_settings">pil ayarları</string>
 </resources>

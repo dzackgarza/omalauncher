@@ -149,7 +149,6 @@
     <string name="linux_notification_removing">Eliminando Linux</string>
     <string name="linux_notification_running">Sesión de Linux en ejecución</string>
 
-    <!-- Another Android app shares a file, or text, to Linux: the card while it's copied into ~/Downloads, and how it went. -->
     <string name="share_in_saving">guardando en linux…</string>
     <string name="share_in_saved">guardado en ~/Downloads</string>
     <string name="share_in_failed">no se pudo guardar en linux</string>
@@ -239,4 +238,14 @@
     <string name="link_paused">en pausa. ningún dispositivo llega a este y este no sigue a ninguno hasta que reanudes.</string>
     <string name="link_activity">actividad</string>
     <string name="link_activity_none">nada todavía</string>
+    <string name="linux_background">segundo plano</string>
+    <string name="linux_background_off">desactivado</string>
+    <string name="linux_background_scheduled">tareas programadas</string>
+    <string name="linux_background_always">siempre disponible</string>
+    <string name="linux_no_restore">sin reinicio automático</string>
+    <string name="linux_scheduler_unavailable">programador no disponible</string>
+    <string name="linux_backend_unavailable">servicios de Linux no disponibles</string>
+    <string name="linux_power_restricted">s6 activo · Android puede suspender la CPU</string>
+    <string name="linux_backend_active">s6 activo · mantiene la CPU despierta y consume más batería</string>
+    <string name="linux_battery_settings">ajustes de batería</string>
 </resources>

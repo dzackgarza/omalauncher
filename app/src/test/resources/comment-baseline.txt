@@ -17,12 +17,10 @@
 21 app/src/main/cpp/wlbridge.c
 3 app/src/main/kotlin/dev/omalauncher/EditorActivity.kt
 5 app/src/main/kotlin/dev/omalauncher/InstantActivity.kt
-1 app/src/main/kotlin/dev/omalauncher/LinuxService.kt
 6 app/src/main/kotlin/dev/omalauncher/LinuxWindowActivity.kt
 4 app/src/main/kotlin/dev/omalauncher/LogText.kt
 4 app/src/main/kotlin/dev/omalauncher/MainActivity.kt
 1 app/src/main/kotlin/dev/omalauncher/PinShortcutActivity.kt
-9 app/src/main/kotlin/dev/omalauncher/Runtime.kt
 3 app/src/main/kotlin/dev/omalauncher/ShareInActivity.kt
 1 app/src/main/kotlin/dev/omalauncher/SpeakNowActivity.kt
 33 app/src/main/kotlin/dev/omalauncher/apps/AndroidApps.kt
@@ -48,7 +46,6 @@
 15 app/src/main/kotlin/dev/omalauncher/linux/PhoneBridge.kt
 14 app/src/main/kotlin/dev/omalauncher/linux/ProcShim.kt
 16 app/src/main/kotlin/dev/omalauncher/linux/ProcessTree.kt
-46 app/src/main/kotlin/dev/omalauncher/linux/Proot.kt
 10 app/src/main/kotlin/dev/omalauncher/linux/SessionBus.kt
 11 app/src/main/kotlin/dev/omalauncher/linux/Shell.kt
 9 app/src/main/kotlin/dev/omalauncher/linux/SystemUpdates.kt
@@ -114,7 +111,6 @@
 13 app/src/main/kotlin/dev/omalauncher/ui/home/TerminalTiles.kt
 5 app/src/main/kotlin/dev/omalauncher/ui/settings/LicensesScreen.kt
 4 app/src/main/kotlin/dev/omalauncher/ui/settings/LinkComputer.kt
-1 app/src/main/kotlin/dev/omalauncher/ui/settings/LinuxScreen.kt
 2 app/src/main/kotlin/dev/omalauncher/ui/settings/PermissionsScreen.kt
 3 app/src/main/kotlin/dev/omalauncher/ui/settings/SettingsScreen.kt
 3 app/src/main/kotlin/dev/omalauncher/ui/settings/Setup.kt

@@ -238,4 +238,14 @@
     <string name="link_paused">in pausa. nessun dispositivo raggiunge questo e questo non ne segue nessuno finché non riprendi.</string>
     <string name="link_activity">attività</string>
     <string name="link_activity_none">ancora niente</string>
+    <string name="linux_background">in background</string>
+    <string name="linux_background_off">disattivato</string>
+    <string name="linux_background_scheduled">attività pianificate</string>
+    <string name="linux_background_always">sempre disponibile</string>
+    <string name="linux_no_restore">nessun riavvio automatico</string>
+    <string name="linux_scheduler_unavailable">pianificatore non disponibile</string>
+    <string name="linux_backend_unavailable">servizi Linux non disponibili</string>
+    <string name="linux_power_restricted">s6 attivo · Android può sospendere la CPU</string>
+    <string name="linux_backend_active">s6 attivo · la CPU resta attiva e consuma più batteria</string>
+    <string name="linux_battery_settings">impostazioni batteria</string>
 </resources>

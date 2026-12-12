@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Resources
 import android.os.IBinder
+import android.util.Log
 import dev.omalauncher.linux.LinuxState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,24 +35,34 @@ class LinuxService : Service() {
     ): Int {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.linux_notification_channel), NotificationManager.IMPORTANCE_LOW))
-        val state = (application as App).runtime.bootstrap.state
-        startForeground(1, notification(state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        val runtime = (application as App).runtime
+        val state = runtime.bootstrap.state
         pending = (pending - 1).coerceAtLeast(0)
-        if (!wanted) {
+        try {
+            startForeground(1, notification(state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } catch (failure: RuntimeException) {
+            Log.e(CHANNEL, "Cannot promote Linux service", failure)
+            runtime.foregroundChanged(false, failed = true)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        if (runtime.linuxStopped || (!runtime.interactive && !runtime.canRestore())) {
             if (pending == 0) stopSelf()
             return START_NOT_STICKY
         }
+        runtime.foregroundChanged(true)
         if (watch == null) {
             watch =
                 scope.launch {
                     state.map(::text).distinctUntilChanged().collect { nm.notify(1, build(it)) }
                 }
         }
-        // Android 12+ may refuse startForeground() in a restart from the background.
-        return START_NOT_STICKY
+        return if (runtime.continuous) START_STICKY else START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        val runtime = (application as App).runtime
+        runtime.foregroundChanged(false, runtime.serviceFailed)
         scope.cancel()
         super.onDestroy()
     }
@@ -80,17 +91,12 @@ class LinuxService : Service() {
     companion object {
         private const val CHANNEL = "session"
 
-        // Main thread only, like onStartCommand.
-        private var wanted = false
-
         private var pending = 0
 
-        /** Android kills the app when a service started with startForegroundService() is stopped before it calls startForeground(). */
         fun set(
             context: Context,
             on: Boolean,
         ) {
-            wanted = on
             val intent = Intent(context, LinuxService::class.java)
             if (on) {
                 context.startForegroundService(intent)

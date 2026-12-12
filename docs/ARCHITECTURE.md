@@ -284,6 +284,49 @@ refuses to start another until it's started again. The `linux_stopped`
 preference keeps it stopped across restarts; meanwhile the Wayland server and
 the bridges stay up, and whatever needs Linux opens its settings.
 
+### PRoot platform constraints
+
+The guest sees a listable stand-in for /sys and ProcShim files for /proc
+entries Android hides. Proot.prepare runs once before guest execution,
+creates the bind directories and their mount points, and creates a font
+placeholder only when the Android CJK font is available. GuestFs resolves
+guest paths inside the guest root and its allowed binds, never by following
+an unrestricted host link. Keep the real canonical path for PROOT_L2S_DIR:
+Android denies hard links, and proot's link2symlink store must remain on the
+rootfs filesystem. mise uses npm rather than hard links into its cache.
+The bwrap shim belongs in /usr/local/bin, ahead of the packaged executable,
+because Android cannot provide the user namespaces bubblewrap needs; do
+not leave a placeholder at /usr/bin/bwrap that blocks pacman. Preload the
+fastpath library only after it exists. PRoot processes killed abruptly can
+leave untraced descendants, so killAll checks both the tracer and loader
+before preparing a new runtime or removing the rootfs.
+
+Android's share sheet Linux alias is enabled only for an installed guest.
+Recents uses manifest labels rather than dynamic task descriptions. The
+foreground service must promote itself even if Stop arrived while its
+start was pending: Android otherwise kills the application. The native
+notification permission dialog can outlive the initial activity when the
+launcher becomes the Home app.
+
+### Guest services
+
+Install s6 in the guest and put one service directory per daemon under
+`/root/.config/omalauncher/services`. Each executable `run` starts its
+daemon in the foreground. Use `s6-svstat` to check a service. Use
+`s6-svc -D` to disable it across restarts and `s6-svc -U` to enable it.
+The launcher runs the scan tree with the real app UID and leaves the
+service directories and their `down` files under native control.
+
+Settings › Linux › session controls background access. Off keeps the
+interactive session available. Always available permits Android to restore
+the existing guest after first unlock, an app update or process death.
+The partial wake lock costs battery. The [s6 readiness signal](https://skarnet.org/software/s6/s6-svscan.html)
+confirms that the supervisor accepts commands. Android battery restrictions,
+network loss and tunnel failures can still prevent remote access.
+Android’s Active apps Stop withdraws continuous access. Select Always
+available again to authorize it. Stop Linux suspends all Linux work until
+you start Linux explicitly.
+
 ## Speech
 
 `voice/Speech.kt` turns speech into text for Voice, the prompt bar and

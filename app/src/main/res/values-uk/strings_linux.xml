@@ -243,4 +243,14 @@
     <string name="link_paused">на паузі. жоден пристрій не дістанеться до цього, і він ні за ким не стежить, доки не відновиш.</string>
     <string name="link_activity">активність</string>
     <string name="link_activity_none">поки нічого</string>
+    <string name="linux_background">фоновий режим</string>
+    <string name="linux_background_off">вимк.</string>
+    <string name="linux_background_scheduled">завдання за розкладом</string>
+    <string name="linux_background_always">завжди доступний</string>
+    <string name="linux_no_restore">без автоматичного перезапуску</string>
+    <string name="linux_scheduler_unavailable">планувальник недоступний</string>
+    <string name="linux_backend_unavailable">служби Linux недоступні</string>
+    <string name="linux_power_restricted">s6 працює · Android може перевести процесор у режим сну</string>
+    <string name="linux_backend_active">s6 працює · процесор не засинає та споживає більше заряду</string>
+    <string name="linux_battery_settings">налаштування акумулятора</string>
 </resources>

@@ -12,6 +12,8 @@ android.permission.INTERNET
 android.permission.POST_NOTIFICATIONS
 android.permission.READ_CALENDAR
 android.permission.READ_CONTACTS
+android.permission.RECEIVE_BOOT_COMPLETED
 android.permission.RECORD_AUDIO
 android.permission.REQUEST_DELETE_PACKAGES
+android.permission.WAKE_LOCK
 dev.omalauncher.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION

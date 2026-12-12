@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Linux setup, updates and the session (linux/, ui/Setup.kt, ui/LinuxScreen.kt, LinuxService.kt), the packages
-     screen (packages_), the licenses screen (licenses_), and the share activity (ShareInActivity). -->
 <resources>
-    <!-- The phases of a fresh install, as the setup screen lists them. -->
     <string name="linux_stage_download">tải xuống arch linux</string>
     <string name="linux_stage_extract">giải nén hệ thống</string>
     <string name="linux_stage_configure">cấu hình pacman</string>
@@ -10,7 +7,6 @@
     <string name="linux_stage_agents">cài tác nhân lập trình</string>
     <string name="linux_stage_agents_named">cài %1$s</string>
 
-    <!-- What setup is doing right now; settings shows these lowercased during a system update. -->
     <string name="linux_step_download">Đang tải xuống Arch Linux ARM</string>
     <string name="linux_step_configure">Đang cấu hình hệ thống</string>
     <string name="linux_step_forks">Đang kiểm tra chương trình có khởi chạy được không</string>
@@ -27,12 +23,10 @@
         <item quantity="other">%d tệp</item>
     </plurals>
 
-    <!-- Lines setup adds to the output it shows. -->
     <string name="linux_log_retrying">%1$s; đang thử lại (lần %2$d/%3$d)</string>
     <string name="linux_log_step_failed">lỗi ở bước \"%1$s\": %2$s; thử lại trong cài đặt</string>
     <string name="linux_log_agent_failed">chưa cài được %1$s; thử lại trong cài đặt › tác nhân lập trình</string>
 
-    <!-- Why setup stopped, in red under the phase. -->
     <string name="linux_error_no_space">không đủ dung lượng: Linux cần trống %1$s, điện thoại còn %2$s; hãy giải phóng bớt rồi thử lại</string>
     <string name="linux_error_out_of_space">điện thoại đã hết dung lượng; Linux cần trống khoảng %1$s; hãy giải phóng bớt rồi thử lại</string>
     <string name="linux_error_http">lỗi tải xuống: HTTP %1$d</string>
@@ -44,7 +38,6 @@
     <string name="linux_error_cliamp_mismatch">bản tải xuống cliamp không khớp với %1$s</string>
     <string name="linux_error_cant_replace">không thay thế được %1$s</string>
 
-    <!-- What a job in the guest is doing, shown as "installing…" on its row. -->
     <string name="linux_job_installing">đang cài đặt</string>
     <string name="linux_job_removing">đang xóa</string>
     <string name="linux_job_building">đang biên dịch</string>
@@ -55,7 +48,6 @@
 
     <string name="linux_updates_unreachable">không kết nối được tới mirrors</string>
 
-    <!-- One line under each coding agent's name in the agent lists. -->
     <string name="linux_agent_claude">Tác nhân lập trình của Anthropic</string>
     <string name="linux_agent_opencode">Tác nhân mã nguồn mở, mọi nhà cung cấp mô hình</string>
     <string name="linux_agent_codex">Tác nhân lập trình của OpenAI</string>
@@ -78,7 +70,6 @@
     <string name="linux_agent_amp">Tác nhân lập trình từ ampcode.com</string>
     <string name="linux_agent_commandcode">Tác nhân lập trình từ commandcode.ai</string>
 
-    <!-- The first-run screen. -->
     <string name="linux_welcome_title">omarchy trên màn hình chính</string>
     <string name="linux_welcome_body">Chủ đề và hình nền của Omarchy, ứng dụng Android của bạn và tiện ích trên màn hình chính. Arch Linux bổ sung ứng dụng terminal và tác nhân lập trình, ngay bây giờ hoặc sau này trong cài đặt.</string>
     <string name="linux_welcome_linux">linux</string>
@@ -99,7 +90,6 @@
     <string name="linux_theme_label">chủ đề</string>
     <string name="linux_more_themes">thêm chủ đề ›</string>
 
-    <!-- The install's checklist (setup and settings › linux). -->
     <string name="linux_progress_title">đang cài đặt linux</string>
     <string name="linux_progress_stopped">đã dừng cài đặt</string>
     <string name="linux_try_again">thử lại</string>
@@ -109,7 +99,6 @@
     <string name="linux_output_less">ẩn bớt</string>
     <string name="linux_output_more">xem thêm</string>
 
-    <!-- Settings › linux. -->
     <string name="linux_title">linux</string>
     <string name="linux_removing">đang xóa linux…</string>
     <string name="linux_offer_title">arch linux, không bắt buộc</string>
@@ -148,7 +137,6 @@
     <string name="linux_stop_body">Đóng ứng dụng Linux, terminal và tác nhân lập trình, và dừng mọi việc chúng đang làm. Không có gì bị xóa. Tiện ích và ứng dụng cần Linux sẽ chờ đến khi bạn khởi động lại Linux ở đây.</string>
     <string name="linux_stop_confirm">dừng</string>
 
-    <!-- The ongoing notification while Linux runs. -->
     <string name="linux_notification_channel">Phiên Linux</string>
     <string name="linux_notify_channel">Tác nhân và script</string>
     <string name="linux_notification_installing">Đang cài đặt Linux · %1$s</string>
@@ -157,13 +145,11 @@
     <string name="linux_notification_removing">Đang xóa Linux</string>
     <string name="linux_notification_running">Phiên Linux đang chạy</string>
 
-    <!-- Another Android app shares a file, or text, to Linux. -->
     <string name="share_in_saving">đang lưu vào linux…</string>
     <string name="share_in_saved">đã lưu vào ~/Downloads</string>
     <string name="share_in_failed">không lưu được vào linux</string>
     <string name="share_in_no_linux">chưa cài đặt linux</string>
 
-    <!-- Settings › packages. -->
     <string name="packages_title">gói</string>
     <string name="packages_search">tìm gói</string>
     <string name="packages_intro">Gói Arch Linux ARM qua pacman, và AUR qua yay. Khi cài đặt, hệ thống cũng được cập nhật nên có thể mất một lúc. Gói AUR do người dùng gửi lên và được biên dịch trên thiết bị: hãy kiểm tra PKGBUILD của gói trên aur.archlinux.org trước.</string>
@@ -179,7 +165,6 @@
     <string name="packages_remove">xóa</string>
     <string name="packages_install">cài đặt</string>
 
-    <!-- Settings › licenses. -->
     <string name="licenses_title">giấy phép</string>
     <string name="licenses_header">Omalauncher %1$s · © 2026 Simon Schubert\n\nỨng dụng có sử dụng phần mềm mã nguồn mở dưới đây.</string>
     <string name="licenses_website">trang web</string>
@@ -243,4 +228,14 @@
     <string name="link_paused">đang tạm dừng. không thiết bị nào truy cập được thiết bị này và nó không theo thiết bị nào cho đến khi bạn tiếp tục.</string>
     <string name="link_activity">hoạt động</string>
     <string name="link_activity_none">chưa có gì</string>
+    <string name="linux_background">chạy nền</string>
+    <string name="linux_background_off">tắt</string>
+    <string name="linux_background_scheduled">tác vụ theo lịch</string>
+    <string name="linux_background_always">luôn sẵn sàng</string>
+    <string name="linux_no_restore">không tự khởi động lại</string>
+    <string name="linux_scheduler_unavailable">bộ lập lịch không khả dụng</string>
+    <string name="linux_backend_unavailable">dịch vụ Linux không khả dụng</string>
+    <string name="linux_power_restricted">s6 đang chạy · Android có thể cho CPU ngủ</string>
+    <string name="linux_backend_active">s6 đang chạy · CPU luôn thức và tốn pin hơn</string>
+    <string name="linux_battery_settings">cài đặt pin</string>
 </resources>

@@ -238,4 +238,14 @@
     <string name="link_paused">en pause. aucun appareil n\'atteint celui-ci et il n\'en suit aucun tant que tu ne reprends pas.</string>
     <string name="link_activity">activité</string>
     <string name="link_activity_none">rien pour l\'instant</string>
+    <string name="linux_background">arrière-plan</string>
+    <string name="linux_background_off">désactivé</string>
+    <string name="linux_background_scheduled">tâches planifiées</string>
+    <string name="linux_background_always">toujours disponible</string>
+    <string name="linux_no_restore">pas de redémarrage automatique</string>
+    <string name="linux_scheduler_unavailable">planificateur indisponible</string>
+    <string name="linux_backend_unavailable">services Linux indisponibles</string>
+    <string name="linux_power_restricted">s6 actif · Android peut mettre le processeur en veille</string>
+    <string name="linux_backend_active">s6 actif · le processeur reste éveillé et consomme plus de batterie</string>
+    <string name="linux_battery_settings">paramètres de la batterie</string>
 </resources>

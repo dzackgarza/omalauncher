@@ -2,11 +2,16 @@ package dev.omalauncher.ui.settings
 
 import dev.omalauncher.ui.LocalPanelScrollEnd
 import android.Manifest
+import android.content.Intent
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +40,10 @@ import androidx.compose.ui.unit.dp
 import dev.omalauncher.Runtime
 import dev.omalauncher.R
 import dev.omalauncher.linux.AGENTS
+import dev.omalauncher.linux.BackgroundPolicy
+import dev.omalauncher.linux.GuestServices
+import dev.omalauncher.ui.BelowAnchorStart
+import dev.omalauncher.ui.ChoicePopup
 import dev.omalauncher.linux.JobState
 import dev.omalauncher.linux.LinuxState
 import kotlinx.coroutines.Dispatchers
@@ -77,10 +86,6 @@ fun LinuxScreen(
     }
 }
 
-/**
- * Android 13+ asks to post notifications. Its answer may never come back: on the welcome screen, becoming the home app
- * moves home to a new task, away from the dialog.
- */
 @Composable
 fun rememberLinuxInstall(runtime: Runtime): (List<String>) -> Unit {
     val context = LocalContext.current
@@ -188,6 +193,7 @@ private fun RunningRow(runtime: Runtime) {
                 running && !confirm -> BracketAction(stringResource(R.string.linux_stop), Palette.red, passed) { asked = true }
             }
         }
+        BackgroundSettings(runtime)
         if (confirm) {
             BasicText(stringResource(R.string.linux_stop_ask), style = Mono.copy(color = Palette.red))
             BasicText(
@@ -201,6 +207,53 @@ private fun RunningRow(runtime: Runtime) {
                 }
                 BracketAction(stringResource(R.string.linux_cancel), Palette.muted, Modifier.passesKeys()) { asked = false }
             }
+        }
+    }
+}
+
+@Composable
+private fun BackgroundSettings(runtime: Runtime) {
+    val context = LocalContext.current
+    val policy = runtime.backgroundPolicy
+    val supervisor by runtime.supervisorStatus.collectAsState()
+    var open by remember { mutableStateOf(false) }
+    var restricted by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        restricted = !context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
+        onPauseOrDispose {}
+    }
+    val label: (BackgroundPolicy) -> String = {
+        context.getString(
+            when (it) {
+                BackgroundPolicy.Off -> R.string.linux_background_off
+                BackgroundPolicy.Scheduled -> R.string.linux_background_scheduled
+                BackgroundPolicy.Always -> R.string.linux_background_always
+            },
+        )
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        BasicText(stringResource(R.string.linux_background), Modifier.weight(1f), style = Mono.copy(fontSize = TextSize.Item))
+        Box {
+            BracketAction(label(policy), Palette.accent, Modifier.takesPassedKeys().passesKeys()) { open = true }
+            if (open) {
+                ChoicePopup(BackgroundPolicy.entries, policy, BelowAnchorStart, { open = false }, runtime::chooseBackground, label)
+            }
+        }
+    }
+    if (runtime.linuxStopped) return
+    val status = when {
+        policy == BackgroundPolicy.Off -> R.string.linux_no_restore
+        policy == BackgroundPolicy.Scheduled -> R.string.linux_scheduler_unavailable
+        runtime.serviceFailed -> R.string.linux_backend_unavailable
+        supervisor == GuestServices.Status.Starting || (!runtime.linuxRunning && !runtime.awake) -> R.string.linux_session_starting
+        !runtime.awake -> R.string.linux_backend_unavailable
+        restricted -> R.string.linux_power_restricted
+        else -> R.string.linux_backend_active
+    }
+    BasicText(stringResource(status), style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
+    if (policy == BackgroundPolicy.Always && restricted) {
+        BracketAction(stringResource(R.string.linux_battery_settings), Palette.accent, Modifier.passesKeys()) {
+            context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
     }
 }
@@ -262,7 +315,6 @@ private fun CpuPinningRow(runtime: Runtime) {
     }
 }
 
-/** The rootfs is full of absolute guest links. */
 private fun diskUsage(dir: File): Long {
     var total = 0L
     runCatching {

@@ -145,7 +145,6 @@
     <string name="linux_notification_removing">正在移除 Linux</string>
     <string name="linux_notification_running">Linux 会话运行中</string>
 
-    <!-- Another Android app shares a file, or text, to Linux: the card while it's copied into ~/Downloads, and how it went. -->
     <string name="share_in_saving">正在保存到 linux…</string>
     <string name="share_in_saved">已保存到 ~/Downloads</string>
     <string name="share_in_failed">无法保存到 linux</string>
@@ -229,4 +228,14 @@
     <string name="link_paused">已暂停。恢复之前，任何设备都无法访问此设备，它也不跟随任何设备。</string>
     <string name="link_activity">活动</string>
     <string name="link_activity_none">暂无</string>
+    <string name="linux_background">后台运行</string>
+    <string name="linux_background_off">关闭</string>
+    <string name="linux_background_scheduled">定时任务</string>
+    <string name="linux_background_always">始终可用</string>
+    <string name="linux_no_restore">不会自动重启</string>
+    <string name="linux_scheduler_unavailable">调度器不可用</string>
+    <string name="linux_backend_unavailable">Linux 服务不可用</string>
+    <string name="linux_power_restricted">s6 正在运行 · Android 可能会让 CPU 休眠</string>
+    <string name="linux_backend_active">s6 正在运行 · CPU 保持唤醒，耗电量增加</string>
+    <string name="linux_battery_settings">电池设置</string>
 </resources>

@@ -228,4 +228,14 @@
     <string name="link_paused">一時停止中。再開するまで、どのデバイスもこのデバイスに接続できず、このデバイスも他のデバイスに従いません。</string>
     <string name="link_activity">アクティビティ</string>
     <string name="link_activity_none">まだありません</string>
+    <string name="linux_background">バックグラウンド</string>
+    <string name="linux_background_off">オフ</string>
+    <string name="linux_background_scheduled">定期ジョブ</string>
+    <string name="linux_background_always">常時利用可能</string>
+    <string name="linux_no_restore">自動再起動なし</string>
+    <string name="linux_scheduler_unavailable">スケジューラは利用できません</string>
+    <string name="linux_backend_unavailable">Linux サービスは利用できません</string>
+    <string name="linux_power_restricted">s6 実行中 · Android が CPU をスリープさせる場合があります</string>
+    <string name="linux_backend_active">s6 実行中 · CPU のスリープを防ぐため、電池消費が増えます</string>
+    <string name="linux_battery_settings">バッテリー設定</string>
 </resources>
