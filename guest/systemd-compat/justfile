@@ -1,0 +1,6 @@
+test-file file:
+    ../../scripts/test-systemd-compat.sh -run "^($(sed -n 's/^func \(Test[A-Za-z0-9_]*\)(.*/\1/p' '{{file}}' | paste -sd '|'))$"
+
+[private]
+build arch output:
+    ../../scripts/build-systemd-compat.sh '{{arch}}' '{{output}}'

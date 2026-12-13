@@ -1,0 +1,46 @@
+S04 start=x state=active/exited pid=0
+S12 stop-restart=xsxs
+S05 first-start-rc=1
+S11 attempts=aaa result=start-limit-hit restarts=3 status=7
+S02 simple-start-rc=0
+S02 oneshot-start-rc=1 result=exit-code status=203
+S08 missing-cwd-rc=1 status=200
+S06/S07/S08 argv=<a b>;<>;<c d>;<\>;<|>;<>>;<*>;<one two>;<one>;<two>;<$>;<>;one two|four||;@ROOT@/some dir;
+A05 absent=4/4 inactive=3 disabled=1
+A02 enabled=0 inactive=3 marker=
+A03 disabled=1 active=0 same-pid=yes
+A04 disabled=1 inactive=3 markers=aa
+C07 persisted=p nonpersistent= state=active/elapsed
+C09 active-clean=1
+C09 stamp-removed=yes
+C12 stop-timer-marker=ab
+S01=pass
+S03=pass
+S09 no 0 inactive success 1 0 0
+S09 no 7 failed exit-code 1 7 0
+S09 no TERM inactive success 2 15 0
+S09 no HUP inactive success 2 1 0
+S09 no INT inactive success 2 2 0
+S09 no PIPE inactive success 2 13 0
+S09 no KILL failed signal 2 9 0
+S09 on-failure 0 inactive success 1 0 0
+S09 on-failure 7 failed start-limit-hit 1 7 1
+S09 on-failure TERM inactive success 2 15 0
+S09 on-failure HUP inactive success 2 1 0
+S09 on-failure INT inactive success 2 2 0
+S09 on-failure PIPE inactive success 2 13 0
+S09 on-failure KILL failed start-limit-hit 2 9 1
+S09 always 0 failed start-limit-hit 1 0 1
+S09 always 7 failed start-limit-hit 1 7 1
+S09 always TERM failed start-limit-hit 2 15 1
+S09 always HUP failed start-limit-hit 2 1 1
+S09 always INT failed start-limit-hit 2 2 1
+S09 always PIPE failed start-limit-hit 2 13 1
+S09 always KILL failed start-limit-hit 2 9 1
+S09-default-ignored-SIGPIPE=pass
+S13 start-timeout=1/timeout
+S13 stop-tree=0/timeout
+A07=pass
+C02/C03/C04 target=aa stopped=inactive/dead
+C08 failed-trigger=exit-code count=f
+C13=pass
