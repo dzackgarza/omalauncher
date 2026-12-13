@@ -5,9 +5,12 @@
 - [x] Standard systemd syntax and bounded milestone profiles established.
 - [x] Explicit source/dependency selection and differential reference tests required.
 - [x] Real target, exact host/guest lifecycle and reversible migration obligations retained.
-- [ ] M0 selected dependency, package and reference fixture executed.
+- [x] M0 selected dependency, package and reference fixture executed (73dafd7; research.md and T008; no M1–M4 acceptance implied).
 - [ ] M1–M3 native compatibility verified.
-- [ ] M4 all original physical-device acceptance and both-flavor CI verified.
+- [ ] M4 T009 host adapter passes actual representative Android integration and stop-evidence feasibility gate.
+- [ ] M4 T010 executable migration and rollback pass disposable legacy-layout tests.
+- [ ] M4 T011 integrated candidate, reusable acceptance harness, both build flavors and full existing CI pass without requiring the production phone.
+- [ ] T007 physical release qualification passes all original device, migration/rollback and SC/W obligations on the completed candidate; no skipped or unavailable required case counted as pass.
 - [x] M5–M7 retained as conditional roadmap, not active acceptance obligations.
 
-This is a revised design and execution contract, not an implementation-success assertion.
+These are separate acceptance gates. T007 is the only production-phone-dependent unit. Neither earlier development acceptance nor the historical M0 evidence certifies physical release.
