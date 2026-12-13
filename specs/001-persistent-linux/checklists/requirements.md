@@ -7,7 +7,7 @@
 - [x] Durable calendar state, active vs inactive recovery, non-overlap, explicit stop, wake class and permission recovery; explicit stop-evidence feasibility and active-dispatch noninterference obligations and tests.
 - [x] Same-rootfs authenticated SSH/PTY, daemon/manager/app recovery, boot/update, cellular/outage, actual deep idle and measured battery acceptance retained.
 - [x] Reversible migration and previous test-fixture reconciliation; no deletion of user files or concurrent duplicate supervision.
-- [ ] Revised plan, contract, data model and task list consistently place native and local host/migration acceptance before the first mandatory ARM64/Android virtual-device execution (T011) and reserve production-phone qualification for T007; confirm in independent cross-artifact analysis.
+- [x] Native/local host/migration acceptance precedes representative ARM64/Android execution at T011; physical qualification remains T007. Independent analysis of f43f163 in fa5d6112 confirmed coverage without identifying a development-environment dependency conflict. Its other findings require independent repair verification.
 - [x] Independent design and specification review of the development-boundary revision returned accepted and aligned_replan in fa5d6112; prior conformance and lifecycle evidence retained in c40b4f09 and affd374d.
 - [ ] Native delivery verified.
 
