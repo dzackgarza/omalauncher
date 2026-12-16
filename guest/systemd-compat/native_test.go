@@ -111,3 +111,23 @@ func TestNative(t *testing.T) {
 		t.Fatal(got, e)
 	}
 }
+func TestKernelUID(t *testing.T) {
+	uid, err := kernelUID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile("/proc/self/status")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if rest, ok := strings.CutPrefix(line, "Uid:"); ok {
+			want, err := strconv.ParseUint(strings.Fields(rest)[0], 10, 32)
+			if err != nil || uint32(want) != uid {
+				t.Fatalf("kernelUID=%d status=%q err=%v", uid, line, err)
+			}
+			return
+		}
+	}
+	t.Fatal("missing Uid in /proc/self/status")
+}

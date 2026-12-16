@@ -7,6 +7,7 @@ import (
 )
 
 func validateMigration(root string) error {
+	initNative()
 	fs, err := os.OpenRoot(root)
 	if err != nil {
 		return err

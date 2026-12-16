@@ -47,25 +47,39 @@ func load(fs *os.Root, n string, hostWake bool) (*Config, error) {
 		}
 	}
 	for _, dir := range paths {
-		for _, drop := range drops {
-			if _, e := fs.Lstat(dir + "/" + drop); e == nil {
-				return nil, fmt.Errorf("%s: unsupported drop-in %s", n, drop)
-			} else if !os.IsNotExist(e) {
-				return nil, e
-			}
-		}
-		if c.path != "" {
-			continue
-		}
-		p := dir + "/" + n
-		st, e := fs.Lstat(p)
+		sub, e := fs.OpenRoot(dir)
 		if os.IsNotExist(e) {
 			continue
 		}
 		if e != nil {
 			return nil, e
 		}
-		if link, _ := fs.Readlink(p); link == "/dev/null" || st.Size() == 0 {
+		for _, drop := range drops {
+			if _, e := sub.Lstat(drop); e == nil {
+				sub.Close()
+				return nil, fmt.Errorf("%s: unsupported drop-in %s", n, drop)
+			} else if !os.IsNotExist(e) {
+				sub.Close()
+				return nil, e
+			}
+		}
+		if c.path != "" {
+			sub.Close()
+			continue
+		}
+		p := dir + "/" + n
+		st, e := sub.Lstat(n)
+		if os.IsNotExist(e) {
+			sub.Close()
+			continue
+		}
+		if e != nil {
+			sub.Close()
+			return nil, e
+		}
+		link, _ := sub.Readlink(n)
+		sub.Close()
+		if link == "/dev/null" || st.Size() == 0 {
 			return nil, masked
 		}
 		if !st.Mode().IsRegular() {

@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -192,6 +193,23 @@ func (m *Manager) shutdown(sleep bool) {
 	close(m.done)
 }
 func kernelUID() (uint32, error) {
+	if data, err := os.ReadFile("/proc/self/status"); err == nil {
+		for _, line := range strings.Split(string(data), "\n") {
+			if rest, ok := strings.CutPrefix(line, "Uid:"); ok {
+				fields := strings.Fields(rest)
+				if len(fields) >= 2 {
+					realUID, err1 := strconv.ParseUint(fields[0], 10, 32)
+					effUID, err2 := strconv.ParseUint(fields[1], 10, 32)
+					if err1 == nil && err2 == nil {
+						if realUID != effUID {
+							return 0, errors.New("mismatched kernel UID")
+						}
+						return uint32(realUID), nil
+					}
+				}
+			}
+		}
+	}
 	pair, e := unix.Socketpair(unix.AF_UNIX, unix.SOCK_STREAM|unix.SOCK_CLOEXEC, 0)
 	if e != nil {
 		return 0, e
@@ -276,6 +294,7 @@ func (m *Manager) handleConn(c *net.UnixConn) {
 	}
 }
 func serve(root, socket, mode, boot, activation string, hostWake bool) error {
+	initNative()
 	if !modeOK(mode) || boot == "" {
 		return errors.New("require --mode=finite|continuous and --boot-id")
 	}

@@ -6,6 +6,7 @@ import (
 	"golang.org/x/sys/unix"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"
@@ -14,41 +15,53 @@ import (
 const abi = "/usr/lib/systemd/libsystemd-shared-262.2-1.so"
 
 var (
+	nativeOnce     sync.Once
 	parseCalendar  func(string, *uintptr, bool) int32
 	nextCalendar   func(uintptr, uint64, *uint64) int32
 	freeCalendar   func(uintptr) uintptr
 	formatCalendar func(uintptr, **byte) int32
 	parseSec       func(string, *uint64) int32
-	boolean        func(string) int32
+	rawBoolean     func(string) int32
 	extract        func(**byte, **byte, uintptr, uint32) int32
 	replaceEnv     func(**byte, **byte, ***byte, uintptr, uintptr) int32
 	freeList       func(**byte) uintptr
 	freeString     func(*byte)
 	tzset          func()
-	validUnit      func(string, uint32) bool
+	rawValidUnit   func(string, uint32) bool
 	setTZEnv       func(string, string, int32) int32
 	unsetTZEnv     func(string) int32
 	getTZEnv       func(string) *byte
 )
 
-func init() {
-	h, err := purego.Dlopen(abi, purego.RTLD_NOW|purego.RTLD_LOCAL)
-	if err != nil {
-		panic(err)
-	}
-	for name, f := range map[string]interface{}{
-		"calendar_spec_from_string_full": &parseCalendar, "calendar_spec_next_usec": &nextCalendar, "calendar_spec_free": &freeCalendar, "calendar_spec_to_string": &formatCalendar,
-		"parse_sec": &parseSec, "parse_boolean": &boolean, "extract_first_word": &extract, "replace_env_argv": &replaceEnv, "strv_free": &freeList, "free": &freeString, "tzset": &tzset, "setenv": &setTZEnv, "unsetenv": &unsetTZEnv, "getenv": &getTZEnv, "unit_name_is_valid": &validUnit,
-	} {
-		addr, err := purego.Dlsym(h, name)
+func initNative() {
+	nativeOnce.Do(func() {
+		h, err := purego.Dlopen(abi, purego.RTLD_NOW|purego.RTLD_LOCAL)
 		if err != nil {
-			panic(fmt.Errorf("%s %s: %w", abi, name, err))
+			panic(err)
 		}
-		purego.RegisterFunc(f, addr)
-	}
-	tzset()
+		for name, f := range map[string]interface{}{
+			"calendar_spec_from_string_full": &parseCalendar, "calendar_spec_next_usec": &nextCalendar, "calendar_spec_free": &freeCalendar, "calendar_spec_to_string": &formatCalendar,
+			"parse_sec": &parseSec, "parse_boolean": &rawBoolean, "extract_first_word": &extract, "replace_env_argv": &replaceEnv, "strv_free": &freeList, "free": &freeString, "tzset": &tzset, "setenv": &setTZEnv, "unsetenv": &unsetTZEnv, "getenv": &getTZEnv, "unit_name_is_valid": &rawValidUnit,
+		} {
+			addr, err := purego.Dlsym(h, name)
+			if err != nil {
+				panic(fmt.Errorf("%s %s: %w", abi, name, err))
+			}
+			purego.RegisterFunc(f, addr)
+		}
+		tzset()
+	})
+}
+func boolean(s string) int32 {
+	initNative()
+	return rawBoolean(s)
+}
+func validUnit(name string, flags uint32) bool {
+	initNative()
+	return rawValidUnit(name, flags)
 }
 func calendar(input string, base int64) (string, int64, error) {
+	initNative()
 	var c uintptr
 	if r := parseCalendar(input, &c, false); r < 0 {
 		return "", 0, syscall.Errno(-r)
@@ -74,6 +87,7 @@ func calendar(input string, base int64) (string, int64, error) {
 	return norm, int64(next), nil
 }
 func duration(s string) (time.Duration, error) {
+	initNative()
 	var us uint64
 	if r := parseSec(s, &us); r < 0 {
 		return 0, syscall.Errno(-r)
@@ -87,6 +101,7 @@ func duration(s string) (time.Duration, error) {
 	return time.Duration(us) * time.Microsecond, nil
 }
 func words(s string) ([]string, error) {
+	initNative()
 	buf, e := unix.ByteSliceFromString(s)
 	if e != nil {
 		return nil, e
@@ -110,6 +125,7 @@ func words(s string) ([]string, error) {
 	}
 }
 func expand(args, env []string) ([]string, error) {
+	initNative()
 	a, e := syscall.SlicePtrFromStrings(args)
 	if e != nil {
 		return nil, e
@@ -137,6 +153,7 @@ func expand(args, env []string) ([]string, error) {
 }
 
 func refreshTimezone() {
+	initNative()
 	p := getTZEnv("TZ")
 	original := ""
 	if p != nil {
