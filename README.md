@@ -135,6 +135,8 @@ adb push ArchLinuxARM-aarch64-latest.tar.gz /sdcard/Android/data/dev.omalauncher
 Tests: `./gradlew :owl:test :app:testFossDebugUnitTest`. `./gradlew :owl:owlJar`
 builds `owl/build/cli/owl.jar`, the checker the widget store's CI runs.
 
+The native guest checks use the existing Go runner in `scripts/test-systemd-compat.sh` and fixtures in `guest/systemd-compat/acceptance/`. From the repository root, `just test-file guest/systemd-compat/service_test.go TestS15` runs one exact case; omit the case to run one test file. The root `justfile` also composes the candidate/reference comparison, isolated clock/suspend checks and migration/rollback rehearsal for the workflow's planned milestones. Missing reference or VM prerequisites fail explicitly rather than reducing those checks to candidate-only output.
+
 In debug builds you can launch guest commands with
 `adb shell am start -n dev.omalauncher/.MainActivity --es exec foot`.
 

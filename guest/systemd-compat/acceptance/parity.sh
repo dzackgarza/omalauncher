@@ -3,7 +3,8 @@ set -euo pipefail
 mode=${1:?reference or candidate}
 case "$mode" in
   reference)
-    [[ $(cat /proc/1/comm) == systemd && -f /run/systemd/container ]] || { echo 'use an isolated systemd container' >&2; exit 2; }
+    [[ $(cat /proc/1/comm) == systemd ]] || { echo 'use the real isolated systemd manager' >&2; exit 2; }
+    [[ -f /run/systemd/container || $(grep -c 'oma_reference_vm' /proc/cmdline) == 1 ]] || { echo 'use an isolated systemd container or the marked reference VM' >&2; exit 2; }
     root=$(mktemp -d /tmp/oma-parity.XXXXXX)
     unitdir=/run/systemd/system
     ctl=/usr/bin/systemctl

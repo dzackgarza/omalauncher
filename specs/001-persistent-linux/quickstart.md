@@ -18,13 +18,15 @@ scripts/build-systemd-compat.sh "$(go env GOARCH)" "$tmp/oma-initd"
 scripts/test-systemd-compat.sh -run '^TestS01S02S03$'
 # At the native profile boundary, use the required S/A/C cases in the annex.
 scripts/test-systemd-compat.sh
-# reference_container is the isolated running systemd 262.2-1, tzdata 2026f container.
-guest/systemd-compat/acceptance/compare.sh "$reference_container" "$tmp/oma-initd"
+# Supply the Arch evaluator-sandbox runner and independently isolated reference-VM runner explicitly.
+guest/systemd-compat/acceptance/compare.sh "$tmp/oma-initd" "$OMA_NATIVE_RUNNER" "$OMA_REFERENCE_RUNNER"
 # Disposable installation/migration regression, extended by T010:
 guest/systemd-compat/acceptance/migration.sh "$tmp/oma-initd"
 ```
 
-For C14/C15 and the reference W01 wake case run `guest/systemd-compat/acceptance/clock-suspend.sh reference` and `clock-suspend.sh candidate /path/to/oma-initd` inside separate isolated Linux VM runs booted with the required oma_reference_vm marker, never on the host's production clock. The existing scripts and prior reference evidence are starting fixtures, not a substitute for adding missing actual assertions.
+`OMA_NATIVE_RUNNER` executes the candidate with the pinned evaluator and tzdata visible and exposes both the absolute fixture and its own sibling artifact directories unchanged inside the sandbox. Build generated candidates within the applicable runner's shared sibling directory, not an unrelated temporary directory. `OMA_REFERENCE_RUNNER` executes reference commands inside an actual isolated systemd 262.2-1, tzdata 2026f manager and uses an authenticated control route with the current checkout and candidate visible at identical read-only paths. The comparison asserts real reference and candidate outputs rather than replaying the stored reference alone; a missing runner blocks acceptance.
+
+For C14/C15 and the reference W01 wake case run `guest/systemd-compat/acceptance/clock-suspend.sh reference` and `clock-suspend.sh candidate /path/to/oma-initd` inside separate isolated Linux VM runs booted with the required oma_reference_vm marker, never on the host's production clock. `OMA_CLOCK_VM_RUNNER` supplies one fresh marked snapshot per invocation with identical read-only artifact paths. The external runner owns VM launch, authenticated execution and teardown; it is not a candidate or reference simulator. The existing scripts and prior reference evidence are starting fixtures, not a substitute for adding missing actual assertions.
 
 T009 runs the affected local JVM tests, including the real manager subprocess/host protocol and adversarial stop-evidence cases, and compiles the app and OS regression fixtures using the existing Gradle build. For example `./gradlew :app:testFossDebugUnitTest --tests 'dev.omalauncher.LinuxWakeTest'` and `./gradlew :app:assembleFossDebug`. Use the existing native SDK/NDK and generated app inputs per AGENTS.md. T009 proves the supported observation model from public APIs and applicable AOSP source; do not claim that a JVM fixture proves Android callback delivery. T010 exercises real ownership transfer/rollback, collision and data preservation in a disposable legacy-layout Linux guest with actual service processes, temporary SSH credentials, a disposable network and representative tunnel/cron fixtures. Neither stage requires an Android target. Extend actual regression fixtures with the code.
 
