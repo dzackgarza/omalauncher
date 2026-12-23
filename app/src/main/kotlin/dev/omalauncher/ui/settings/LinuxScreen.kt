@@ -219,18 +219,16 @@ private fun BackgroundSettings(runtime: Runtime) {
     var open by remember { mutableStateOf(false) }
     var restricted by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
+        runtime.wakes.permissionsChanged()
         restricted = !context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
         onPauseOrDispose {}
     }
-    val label: (BackgroundPolicy) -> String = {
-        context.getString(
-            when (it) {
-                BackgroundPolicy.Off -> R.string.linux_background_off
-                BackgroundPolicy.Scheduled -> R.string.linux_background_scheduled
-                BackgroundPolicy.Always -> R.string.linux_background_always
-            },
-        )
-    }
+    val labels = listOf(
+        stringResource(R.string.linux_background_off),
+        stringResource(R.string.linux_background_scheduled),
+        stringResource(R.string.linux_background_always),
+    )
+    val label: (BackgroundPolicy) -> String = { labels[it.ordinal] }
     Row(verticalAlignment = Alignment.CenterVertically) {
         BasicText(stringResource(R.string.linux_background), Modifier.weight(1f), style = Mono.copy(fontSize = TextSize.Item))
         Box {
@@ -243,6 +241,7 @@ private fun BackgroundSettings(runtime: Runtime) {
     if (runtime.linuxStopped) return
     val status = when {
         policy == BackgroundPolicy.Off -> R.string.linux_no_restore
+        policy == BackgroundPolicy.Scheduled && runtime.wakes.available -> R.string.linux_scheduler_active
         policy == BackgroundPolicy.Scheduled -> R.string.linux_scheduler_unavailable
         runtime.serviceFailed -> R.string.linux_backend_unavailable
         supervisor == GuestServices.Status.Starting || (!runtime.linuxRunning && !runtime.awake) -> R.string.linux_session_starting
@@ -251,6 +250,15 @@ private fun BackgroundSettings(runtime: Runtime) {
         else -> R.string.linux_backend_active
     }
     BasicText(stringResource(status), style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
+    if (policy == BackgroundPolicy.Always && !runtime.wakes.available) {
+        BasicText(stringResource(R.string.linux_scheduler_unavailable), style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
+    }
+    if (runtime.wakes.denied && Build.VERSION.SDK_INT >= 31) {
+        BasicText(stringResource(R.string.linux_alarm_denied), style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
+        BracketAction(stringResource(R.string.linux_alarm_settings), Palette.accent, Modifier.passesKeys()) {
+            context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.fromParts("package", context.packageName, null)))
+        }
+    }
     if (policy == BackgroundPolicy.Always && restricted) {
         BracketAction(stringResource(R.string.linux_battery_settings), Palette.accent, Modifier.passesKeys()) {
             context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))

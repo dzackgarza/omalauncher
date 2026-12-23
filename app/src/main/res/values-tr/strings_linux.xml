@@ -238,9 +238,12 @@
     <string name="linux_background_scheduled">zamanlanmış işler</string>
     <string name="linux_background_always">her zaman erişilebilir</string>
     <string name="linux_no_restore">otomatik yeniden başlatma yok</string>
+    <string name="linux_scheduler_active">zamanlanmış görevler etkin</string>
+    <string name="linux_alarm_denied">kesin alarmlar kullanılamıyor · görevler gecikebilir</string>
+    <string name="linux_alarm_settings">alarm ayarları</string>
     <string name="linux_scheduler_unavailable">zamanlayıcı kullanılamıyor</string>
     <string name="linux_backend_unavailable">Linux hizmetleri kullanılamıyor</string>
-    <string name="linux_power_restricted">s6 çalışıyor · Android işlemciyi uykuya alabilir</string>
-    <string name="linux_backend_active">s6 çalışıyor · işlemci uyanık kalır ve daha fazla pil tüketir</string>
+    <string name="linux_power_restricted">Linux çalışıyor · Android işlemciyi uykuya alabilir</string>
+    <string name="linux_backend_active">Linux çalışıyor · işlemci uyanık kalır ve daha fazla pil tüketir</string>
     <string name="linux_battery_settings">pil ayarları</string>
 </resources>

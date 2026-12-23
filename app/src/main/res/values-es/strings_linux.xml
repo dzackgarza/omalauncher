@@ -243,9 +243,12 @@
     <string name="linux_background_scheduled">tareas programadas</string>
     <string name="linux_background_always">siempre disponible</string>
     <string name="linux_no_restore">sin reinicio automático</string>
+    <string name="linux_scheduler_active">tareas programadas activas</string>
+    <string name="linux_alarm_denied">alarmas exactas no disponibles · las tareas pueden retrasarse</string>
+    <string name="linux_alarm_settings">ajustes de alarmas</string>
     <string name="linux_scheduler_unavailable">programador no disponible</string>
     <string name="linux_backend_unavailable">servicios de Linux no disponibles</string>
-    <string name="linux_power_restricted">s6 activo · Android puede suspender la CPU</string>
-    <string name="linux_backend_active">s6 activo · mantiene la CPU despierta y consume más batería</string>
+    <string name="linux_power_restricted">Linux activo · Android puede suspender la CPU</string>
+    <string name="linux_backend_active">Linux activo · mantiene la CPU despierta y consume más batería</string>
     <string name="linux_battery_settings">ajustes de batería</string>
 </resources>

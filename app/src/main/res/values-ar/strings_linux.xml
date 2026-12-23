@@ -258,9 +258,12 @@
     <string name="linux_background_scheduled">مهام مجدولة</string>
     <string name="linux_background_always">متاح دائمًا</string>
     <string name="linux_no_restore">لا إعادة تشغيل تلقائية</string>
+    <string name="linux_scheduler_active">المهام المجدولة نشطة</string>
+    <string name="linux_alarm_denied">المنبهات الدقيقة غير متاحة · قد تتأخر المهام</string>
+    <string name="linux_alarm_settings">إعدادات المنبه</string>
     <string name="linux_scheduler_unavailable">المجدول غير متاح</string>
     <string name="linux_backend_unavailable">خدمات Linux غير متاحة</string>
-    <string name="linux_power_restricted">‏s6 يعمل · قد يعلّق Android عمل المعالج</string>
-    <string name="linux_backend_active">‏s6 يعمل · يبقى المعالج نشطًا ويزداد استهلاك البطارية</string>
+    <string name="linux_power_restricted">‏Linux يعمل · قد يعلّق Android عمل المعالج</string>
+    <string name="linux_backend_active">‏Linux يعمل · يبقى المعالج نشطًا ويزداد استهلاك البطارية</string>
     <string name="linux_battery_settings">إعدادات البطارية</string>
 </resources>

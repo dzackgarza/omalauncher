@@ -233,9 +233,12 @@
     <string name="linux_background_scheduled">tác vụ theo lịch</string>
     <string name="linux_background_always">luôn sẵn sàng</string>
     <string name="linux_no_restore">không tự khởi động lại</string>
+    <string name="linux_scheduler_active">tác vụ đã lên lịch đang hoạt động</string>
+    <string name="linux_alarm_denied">không có báo thức chính xác · tác vụ có thể bị trì hoãn</string>
+    <string name="linux_alarm_settings">cài đặt báo thức</string>
     <string name="linux_scheduler_unavailable">bộ lập lịch không khả dụng</string>
     <string name="linux_backend_unavailable">dịch vụ Linux không khả dụng</string>
-    <string name="linux_power_restricted">s6 đang chạy · Android có thể cho CPU ngủ</string>
-    <string name="linux_backend_active">s6 đang chạy · CPU luôn thức và tốn pin hơn</string>
+    <string name="linux_power_restricted">Linux đang chạy · Android có thể cho CPU ngủ</string>
+    <string name="linux_backend_active">Linux đang chạy · CPU luôn thức và tốn pin hơn</string>
     <string name="linux_battery_settings">cài đặt pin</string>
 </resources>
