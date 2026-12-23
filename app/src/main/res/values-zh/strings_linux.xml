@@ -234,6 +234,7 @@
     <string name="linux_background_always">始终可用</string>
     <string name="linux_no_restore">不会自动重启</string>
     <string name="linux_scheduler_unavailable">调度器不可用</string>
+    <string name="linux_scheduler_ready">调度器已就绪</string>
     <string name="linux_backend_unavailable">Linux 服务不可用</string>
     <string name="linux_power_restricted">s6 正在运行 · Android 可能会让 CPU 休眠</string>
     <string name="linux_backend_active">s6 正在运行 · CPU 保持唤醒，耗电量增加</string>

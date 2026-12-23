@@ -5,6 +5,8 @@ enum class BackgroundPolicy {
     Scheduled,
     Always;
 
+    fun schedule(installed: Boolean, stopped: Boolean) = this != Off && installed && !stopped
+
     fun restore(installed: Boolean, stopped: Boolean) = this == Always && installed && !stopped
 
     fun supervise(installed: Boolean, stopped: Boolean, interactive: Boolean, foreground: Boolean) =

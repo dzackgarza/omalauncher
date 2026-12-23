@@ -327,6 +327,44 @@ Android’s Active apps Stop withdraws continuous access. Select Always
 available again to authorize it. Stop Linux suspends all Linux work until
 you start Linux explicitly.
 
+### Guest scheduling
+
+[fcron 3.4.1](https://github.com/yo8192/fcron/tree/a9c1590d9bf8b3ab3b13bba1d2777c7eb3ea6130)
+owns the calendar, catch-up, load and serial queues, and execution history.
+The [guest build](../scripts/build-guest-fcron.sh) uses its nonprivileged
+mode. The administrator and group are the actual app account and group.
+Named tables keep their native names. Their files belong to the same
+real UID, including when that administrator edits a different table.
+There is no privilege separation between jobs.
+
+The [installation instructions](../README.md#scheduled-linux-jobs) use
+`/usr/local/lib/omalauncher-fcron-3.4.1`. The installer refuses occupied
+paths. The pacman installation supplies `/etc/fcron/fcron.conf` and
+`/var/spool/fcron`. Keep the configured PID directory writable. The native
+allow and deny files apply. The daemon writes its job and exit logs to
+Android logcat under `guest-fcron`. Redirect command output in each job
+if you need to keep it. This build disables mail delivery.
+
+The [foreground patch](../patches/fcron/0001-native-wake.patch) reserves
+stdout for `OMALAUNCHER_WAKE_V1 observedEpochSeconds nextEpochSeconds pendingCount`.
+The deadline excludes the checkpoint interval. Zero means no deadline.
+The count includes running commands and work in both native queues.
+With the launcher pipe enabled, a newline requests SIGHUP. An empty line
+separates earlier output from the resulting reconciliation. Closing the
+pipe requests native save and shutdown.
+
+Android owns a single persisted, deferrable JobScheduler registration
+and the finite wake lock during dispatch. A wake needs a fresh idle
+report from the current process. The report says nothing about a
+command's exit status. A killed command can run again under fcron's
+native recovery rules. Use idempotent jobs when repeated effects matter.
+
+The native reboot marker lives in `/run/fcron.reboot`. Android's boot
+count distinguishes a reboot from an app restart. A resident daemon
+measures suspend with the Linux boot and monotonic clocks. Use
+`runatreboot` or `runatresume` for an extra activation at those events.
+Use `bootrun` for one catch-up after missed calendar occurrences.
+
 ## Speech
 
 `voice/Speech.kt` turns speech into text for Voice, the prompt bar and

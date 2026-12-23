@@ -249,6 +249,7 @@
     <string name="linux_background_always">zawsze dostępny</string>
     <string name="linux_no_restore">bez automatycznego restartu</string>
     <string name="linux_scheduler_unavailable">harmonogram niedostępny</string>
+    <string name="linux_scheduler_ready">harmonogram gotowy</string>
     <string name="linux_backend_unavailable">usługi Linuksa niedostępne</string>
     <string name="linux_power_restricted">s6 działa · Android może uśpić procesor</string>
     <string name="linux_backend_active">s6 działa · procesor pozostaje aktywny i zużywa więcej energii</string>

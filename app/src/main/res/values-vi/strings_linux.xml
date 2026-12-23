@@ -234,6 +234,7 @@
     <string name="linux_background_always">luôn sẵn sàng</string>
     <string name="linux_no_restore">không tự khởi động lại</string>
     <string name="linux_scheduler_unavailable">bộ lập lịch không khả dụng</string>
+    <string name="linux_scheduler_ready">bộ lập lịch đã sẵn sàng</string>
     <string name="linux_backend_unavailable">dịch vụ Linux không khả dụng</string>
     <string name="linux_power_restricted">s6 đang chạy · Android có thể cho CPU ngủ</string>
     <string name="linux_backend_active">s6 đang chạy · CPU luôn thức và tốn pin hơn</string>

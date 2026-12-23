@@ -249,6 +249,7 @@
     <string name="linux_background_always">всегда доступен</string>
     <string name="linux_no_restore">без автоматического перезапуска</string>
     <string name="linux_scheduler_unavailable">планировщик недоступен</string>
+    <string name="linux_scheduler_ready">планировщик готов</string>
     <string name="linux_backend_unavailable">службы Linux недоступны</string>
     <string name="linux_power_restricted">s6 работает · Android может перевести процессор в спящий режим</string>
     <string name="linux_backend_active">s6 работает · процессор не засыпает и расходует больше заряда</string>

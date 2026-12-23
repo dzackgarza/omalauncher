@@ -239,6 +239,7 @@
     <string name="linux_background_always">her zaman erişilebilir</string>
     <string name="linux_no_restore">otomatik yeniden başlatma yok</string>
     <string name="linux_scheduler_unavailable">zamanlayıcı kullanılamıyor</string>
+    <string name="linux_scheduler_ready">zamanlayıcı hazır</string>
     <string name="linux_backend_unavailable">Linux hizmetleri kullanılamıyor</string>
     <string name="linux_power_restricted">s6 çalışıyor · Android işlemciyi uykuya alabilir</string>
     <string name="linux_backend_active">s6 çalışıyor · işlemci uyanık kalır ve daha fazla pil tüketir</string>

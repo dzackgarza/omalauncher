@@ -1,0 +1,274 @@
+FCRON - periodic command scheduler
+Copyright 2000-2026 Thibault Godouet <fcron@free.fr>
+SPDX-License-Identifier: GPL-2.0-or-later
+Upstream: https://github.com/yo8192/fcron/commit/a9c1590d9bf8b3ab3b13bba1d2777c7eb3ea6130
+
+--- a/fcron.c
++++ b/fcron.c
+@@ -24,5 +24,6 @@
+
+ #include "fcron.h"
+
++#include <sys/eventfd.h>
+ #include "database.h"
+ #include "conf.h"
+@@ -89,5 +90,17 @@
+ uid_t rootuid = 0;
+ gid_t rootgid = 0;
+
++static int changes = -1;
++static int events = -1;
++static int control = -1;
++
++static void notify_loop(void)
++{
++    int saved = errno;
++    if (changes >= 0)
++        eventfd_write(changes, 1);
++    errno = saved;
++}
++
+ /* have we got a signal ? */
+ bool sig_chld = false;          /* true when we received a SIGCHLD */
+@@ -132,6 +145,7 @@
+ {
+     fprintf(stderr,
+             "fcron " VERSION_QUOTED " - periodic command scheduler\n"
++            "OMALAUNCHER_WAKE_V1\n"
+             "Copyright " COPYRIGHT_QUOTED " Thibault Godouet <fcron@free.fr>\n"
+             "This program is free software distributed WITHOUT ANY WARRANTY.\n"
+             "See the GNU General Public License for more details.\n");
+@@ -487,5 +501,6 @@
+     /* Defer any work outside of the handler, by fear of inadvertently calling
+      * a non-async-signal safe function (see the signal-safety(7) man page). */
+     sig_term = true;
++    notify_loop();
+ }
+
+@@ -499,5 +514,6 @@
+      * because it may cause some problems if this signal is not received during
+      * the sleep */
+     sig_hup = true;
++    notify_loop();
+ }
+
+@@ -508,5 +524,6 @@
+     /* Defer any work outside of the handler, by fear of inadvertently calling
+      * a non-async-signal safe function (see the signal-safety(7) man page). */
+     sig_chld = true;
++    notify_loop();
+ }
+
+@@ -653,5 +670,16 @@
+     else
+         strcpy(default_mail_charset, "US-ASCII");
+
++    if (foreground && !once) {
++        events = fcntl(STDOUT_FILENO, F_DUPFD_CLOEXEC, 3);
++        if (events < 0 || dup2(STDERR_FILENO, STDOUT_FILENO) < 0)
++            die_e("Cannot open wake output");
++        if (getenv("OMALAUNCHER_WAKE_V1")) {
++            control = fcntl(STDIN_FILENO, F_DUPFD_CLOEXEC, 3);
++            if (control < 0)
++                die_e("Cannot open wake input");
++        }
++    }
++
+     if (freopen("/dev/null", "r", stdin) == NULL)
+         error_e("Could not open /dev/null as stdin");
+@@ -779,7 +807,7 @@
+     /* Action any received signals. */
+ {
+     if (sig_chld == true) {
+-        wait_chld();
+-        sig_chld = false;
++        sig_chld = false;
++        wait_chld();
+         reinstall_signal_handler(SIGCHLD, sigchld_handler);
+     }
+@@ -793,7 +821,7 @@
+
+     if (sig_hup == true) {
+         /* update configuration */
+-        synchronize_dir(".", 0);
+-        sig_hup = false;
++        sig_hup = false;
++        synchronize_dir(".", 0);
+         reinstall_signal_handler(SIGHUP, sighup_handler);
+     }
+@@ -855,5 +883,11 @@
+
+ #ifdef HAVE_GETTIMEOFDAY
+     select_init(&main_select);
++    changes = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
++    if (changes < 0)
++        die_e("Cannot open signal event");
++    select_add_read(&main_select, changes);
++    if (control >= 0)
++        select_add_read(&main_select, control);
+ #ifdef FCRONDYN
+     fcrondyn_socket_init(&main_select);
+@@ -864,6 +898,7 @@
+     now = my_time();
+
+     synchronize_dir(".", is_system_startup());
+-
++    unsetenv("OMALAUNCHER_TIME_CHANGED");
++
+     /* synchronize save with jobs execution */
+     save = now + save_time;
+@@ -870,4 +905,7 @@
+
+-    if (serial_num > 0 || once) {
++    if (events >= 0) {
++        nwt = now;
++    }
++    else if (serial_num > 0 || once) {
+         nwt = now + first_sleep;
+     }
+@@ -915,5 +953,16 @@
+         debug("nwt=%s, sleep sec=%ld, usec=%ld", ctime(&nwt), sleep_tv.tv_sec,
+               sleep_tv.tv_usec);
+         select_call(&main_select, &sleep_tv);
++        if (main_select.retcode > 0 && FD_ISSET(changes, &main_select.readfds)) {
++            eventfd_t count;
++            eventfd_read(changes, &count);
++        }
++        if (control >= 0 && main_select.retcode > 0 && FD_ISSET(control, &main_select.readfds)) {
++            char wake;
++            if (read(control, &wake, 1) != 1)
++                xexit(EXIT_OK);
++            raise(SIGHUP);
++            dprintf(events, "\n");
++        }
+ #else                           /* HAVE_GETTIMEOFDAY */
+         if (nwt - now > 0) {
+@@ -942,11 +991,5 @@
+             xexit(EXIT_OK);
+         }
+
+-        if (save <= now) {
+-            save = now + save_time;
+-            /* save all files */
+-            save_file(NULL);
+-        }
+-        debug_print_tstamp("    after save");
+ #if defined(FCRONDYN) && defined(HAVE_GETTIMEOFDAY)
+         /* check if there's a new connection, a new command to answer, etc ... */
+@@ -954,10 +997,16 @@
+         fcrondyn_socket_check(&main_select);
+ #endif
+
+-        nwt = check_lavg(save);
+-        debug_print_tstamp("    after check_lavg");
+-        debug("next wake time : %s", ctime(&nwt));
+-
+-        check_signal();
++        time_t deadline = check_lavg(TIME_T_MAX);
++        if (serial_num > 0)
++            deadline = tmin(deadline, now + LAVG_SLEEP);
++        save_file(NULL);
++        save = now + save_time;
++        nwt = tmin(deadline, save);
++        if (events >= 0 &&
++            dprintf(events, "OMALAUNCHER_WAKE_V1 %lld %lld %d\n",
++                    (long long) now, deadline == TIME_T_MAX ? 0LL : (long long) deadline,
++                    exe_list->num_entries + serial_num + lavg_list->num_entries) < 0)
++            xexit(EXIT_ERR);
+
+     }
+--- a/database.c
++++ b/database.c
+@@ -1555,5 +1555,8 @@
+                     set_next_exe(cl, NO_GOTO, -1);
+             }
+         }
++        else if (context != CONTEXT_RESUME && getenv("OMALAUNCHER_TIME_CHANGED")) {
++            set_next_exe(cl, NO_GOTO, -1);
++        }
+         else {
+             /* value of nextexe is valid : just insert line in queue unless
+--- a/fcrontab.c
++++ b/fcrontab.c
+@@ -959,7 +959,12 @@
+         {
+             errno = 0;
+             if ((pass = getpwnam(user))) {
+-                asuid = pass->pw_uid;
+-                asgid = pass->pw_gid;
++#ifdef RUN_NON_PRIVILEGED
++                asuid = rootuid;
++                asgid = rootgid;
++#else
++                asuid = pass->pw_uid;
++                asgid = pass->pw_gid;
++#endif
+             }
+             else
+--- a/conf.c
++++ b/conf.c
+@@ -1030,6 +1030,7 @@
+         /* save the file safely : save it to a temporary name, then rename() it */
+         /* chown the file to root:root : this file should only be read and
+          * modified by fcron (not fcrontab) */
+-        save_file_safe(file, file->cf_user, "fcron", rootuid, rootgid, now);
++        if (save_file_safe(file, file->cf_user, "fcron", rootuid, rootgid, now) != OK)
++            die("Cannot save fcrontab for %s", file->cf_user);
+
+         if (arg_file != NULL)
+--- a/fcronconf.c
++++ b/fcronconf.c
+@@ -97,6 +97,5 @@
+     char buf[LINE_LEN];
+     char *ptr1 = NULL, *ptr2 = NULL;
+     short namesize = 0;
+-    char err_on_enoent = 0;
+     struct group *gr = NULL;
+     gid_t fcrongid = -1;
+@@ -103,7 +102,3 @@
+
+-    if (fcronconf != NULL)
+-        /* fcronconf has been set by -c option : file must exist */
+-        err_on_enoent = 1;
+-
+     init_conf();
+
+@@ -110,15 +105,4 @@
+-    if ((f = fopen(fcronconf, "r")) == NULL) {
+-        if (errno == ENOENT) {
+-            if (err_on_enoent)
+-                die_e("Could not read %s", fcronconf);
+-            else
+-                /* file does not exist, it is not an error  */
+-                return;
+-        }
+-        else {
+-            error_e("Could not read %s : config file ignored", fcronconf);
+-            return;
+-        }
+-    }
++    if ((f = fopen(fcronconf, "r")) == NULL)
++        die_e("Could not read %s", fcronconf);
+
+     /* get fcrongid */
+@@ -133,9 +117,6 @@
+     if (fstat(fileno(f), &st) != 0
+         || st.st_uid != rootuid || st.st_gid != fcrongid
+         || st.st_mode & S_IWGRP || st.st_mode & S_IWOTH) {
+-        error("Conf file (%s) must be owned by root:" GROUPNAME
+-              " and (no more than) 644 : ignored", fcronconf, GROUPNAME);
+-        xfclose_check(&f, fcronconf);
+-        return;
++        die("Unsafe ownership or permissions on %s", fcronconf);
+     }
+
+--- a/suspend.c
++++ b/suspend.c
+@@ -292,6 +292,6 @@
+      * NOTE: the +5 second is arbitrary -- just a way to make sure
+      * we don't get any false positive.  If the suspend or hibernate
+      * is very short it seems fine to simply ignore it anyway */
+-    if (suspend_duration <= 0 && time_diff > 5) {
++    if (suspend_duration <= 0 && (time_diff > 5 || getenv("OMALAUNCHER_WAKE_V1"))) {
+ #if defined(CLOCK_BOOTTIME) && defined(CLOCK_MONOTONIC)
+         suspend_duration = linux_get_suspend_time(&linux_suspend_ref);

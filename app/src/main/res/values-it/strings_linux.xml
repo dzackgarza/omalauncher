@@ -244,6 +244,7 @@
     <string name="linux_background_always">sempre disponibile</string>
     <string name="linux_no_restore">nessun riavvio automatico</string>
     <string name="linux_scheduler_unavailable">pianificatore non disponibile</string>
+    <string name="linux_scheduler_ready">pianificatore pronto</string>
     <string name="linux_backend_unavailable">servizi Linux non disponibili</string>
     <string name="linux_power_restricted">s6 attivo · Android può sospendere la CPU</string>
     <string name="linux_backend_active">s6 attivo · la CPU resta attiva e consuma più batteria</string>

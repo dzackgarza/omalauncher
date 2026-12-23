@@ -42,6 +42,7 @@ import dev.omalauncher.R
 import dev.omalauncher.linux.AGENTS
 import dev.omalauncher.linux.BackgroundPolicy
 import dev.omalauncher.linux.GuestServices
+import dev.omalauncher.linux.GuestScheduler
 import dev.omalauncher.ui.BelowAnchorStart
 import dev.omalauncher.ui.ChoicePopup
 import dev.omalauncher.linux.JobState
@@ -216,21 +217,19 @@ private fun BackgroundSettings(runtime: Runtime) {
     val context = LocalContext.current
     val policy = runtime.backgroundPolicy
     val supervisor by runtime.supervisorStatus.collectAsState()
+    val scheduler by runtime.schedulerStatus.collectAsState()
     var open by remember { mutableStateOf(false) }
     var restricted by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         restricted = !context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
         onPauseOrDispose {}
     }
-    val label: (BackgroundPolicy) -> String = {
-        context.getString(
-            when (it) {
-                BackgroundPolicy.Off -> R.string.linux_background_off
-                BackgroundPolicy.Scheduled -> R.string.linux_background_scheduled
-                BackgroundPolicy.Always -> R.string.linux_background_always
-            },
-        )
-    }
+    val labels = mapOf(
+        BackgroundPolicy.Off to stringResource(R.string.linux_background_off),
+        BackgroundPolicy.Scheduled to stringResource(R.string.linux_background_scheduled),
+        BackgroundPolicy.Always to stringResource(R.string.linux_background_always),
+    )
+    val label: (BackgroundPolicy) -> String = labels::getValue
     Row(verticalAlignment = Alignment.CenterVertically) {
         BasicText(stringResource(R.string.linux_background), Modifier.weight(1f), style = Mono.copy(fontSize = TextSize.Item))
         Box {
@@ -241,16 +240,26 @@ private fun BackgroundSettings(runtime: Runtime) {
         }
     }
     if (runtime.linuxStopped) return
+    val schedulerStatus = when (scheduler) {
+        GuestScheduler.Status.Starting -> R.string.linux_session_starting
+        GuestScheduler.Status.Ready -> R.string.linux_scheduler_ready
+        GuestScheduler.Status.Unavailable -> R.string.linux_scheduler_unavailable
+    }
     val status = when {
         policy == BackgroundPolicy.Off -> R.string.linux_no_restore
-        policy == BackgroundPolicy.Scheduled -> R.string.linux_scheduler_unavailable
+        policy == BackgroundPolicy.Scheduled -> schedulerStatus
         runtime.serviceFailed -> R.string.linux_backend_unavailable
         supervisor == GuestServices.Status.Starting || (!runtime.linuxRunning && !runtime.awake) -> R.string.linux_session_starting
         !runtime.awake -> R.string.linux_backend_unavailable
         restricted -> R.string.linux_power_restricted
         else -> R.string.linux_backend_active
     }
-    BasicText(stringResource(status), style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
+    val effective = if (policy == BackgroundPolicy.Always) {
+        stringResource(status) + " · " + stringResource(schedulerStatus)
+    } else {
+        stringResource(status)
+    }
+    BasicText(effective, style = Mono.copy(color = Palette.muted, fontSize = TextSize.Small))
     if (policy == BackgroundPolicy.Always && restricted) {
         BracketAction(stringResource(R.string.linux_battery_settings), Palette.accent, Modifier.passesKeys()) {
             context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))

@@ -234,6 +234,7 @@
     <string name="linux_background_always">selalu tersedia</string>
     <string name="linux_no_restore">tanpa mulai ulang otomatis</string>
     <string name="linux_scheduler_unavailable">penjadwal tidak tersedia</string>
+    <string name="linux_scheduler_ready">penjadwal siap</string>
     <string name="linux_backend_unavailable">layanan Linux tidak tersedia</string>
     <string name="linux_power_restricted">s6 aktif · Android dapat menidurkan CPU</string>
     <string name="linux_backend_active">s6 aktif · CPU tetap menyala dan memakai lebih banyak daya</string>

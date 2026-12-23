@@ -27,6 +27,8 @@ import dev.omalauncher.linux.AudioBridge
 import dev.omalauncher.linux.Bootstrap
 import dev.omalauncher.linux.BackgroundPolicy
 import dev.omalauncher.linux.GuestServices
+import dev.omalauncher.linux.GuestScheduler
+import dev.omalauncher.linux.WakeDispatch
 import dev.omalauncher.linux.LinuxExit
 import dev.omalauncher.linux.EDIT_COMMAND
 import dev.omalauncher.linux.FILES_COMMAND
@@ -193,6 +195,8 @@ class Runtime(
         CoroutineScope(SupervisorJob() + Dispatchers.Main + CoroutineExceptionHandler { _, e -> Log.e(TAG, "background job failed", e) })
 
     val terminalWindows = TerminalWindows(proot, scope)
+    private val scheduler = GuestScheduler(context, proot, scope)
+    val schedulerStatus = scheduler.status
     private var started = false
     private var prepared = false
     private var guestReady = false
@@ -249,21 +253,65 @@ class Runtime(
         }
         backgroundPolicy = policy
         updatePower()
+        if (policy == BackgroundPolicy.Off) disableScheduler()
         if (linuxStopped || !bootstrap.isInstalled) return
+        if (scheduling) scope.launch {
+            lifecycle.withLock {
+                if (scheduling) prepareGuest { bootstrap.run() }
+            }
+        }
         setService(interactive || continuous)
         if (!interactive && !continuous) stopHeadless()
-        if (interactive && linux && continuous) scope.launch { lifecycle.withLock { startSupervisor() } }
     }
 
     val continuous get() = backgroundPolicy.restore(bootstrap.isInstalled, linuxStopped)
 
-    fun canRestore(): Boolean {
-        if (linuxStopped || backgroundPolicy != BackgroundPolicy.Always || !proot.rootfs.isDirectory) return false
+    private val scheduling get() = backgroundPolicy.schedule(bootstrap.isInstalled, linuxStopped)
+
+    private fun installedForRestore(): Boolean {
+        if (linuxStopped || backgroundPolicy == BackgroundPolicy.Off || !proot.rootfs.isDirectory) return false
         return bootstrap.isInstalled || (bootstrap.state.value == LinuxState.Checking && bootstrap.installedWhileStopped())
     }
 
-    fun restoreLinux() {
-        if (canRestore()) setService(true)
+    fun canRestore() = backgroundPolicy == BackgroundPolicy.Always && installedForRestore()
+
+    fun restoreLinux(timeChanged: Boolean = false) {
+        if (!installedForRestore()) {
+            disableScheduler()
+            return
+        }
+        scheduler.restore(timeChanged)
+        if (continuous && !timeChanged) setService(true)
+    }
+
+    internal fun dispatchWake(dispatch: WakeDispatch, timeChanged: Boolean): Boolean {
+        if (!installedForRestore() || !scheduler.begin(dispatch)) return false
+        scope.launch {
+            lifecycle.withLock {
+                if (!scheduler.current(dispatch)) return@withLock
+                try {
+                    prepareGuest(timeChanged) { bootstrap.run() }
+                    if (scheduler.current(dispatch)) {
+                        check(scheduling) { "Guest unavailable for fcron" }
+                        scheduler.wake()
+                    }
+                } catch (failure: Exception) {
+                    if (scheduler.current(dispatch)) scheduler.failed(failure)
+                }
+            }
+        }
+        return true
+    }
+
+    internal fun interruptWake(dispatch: WakeDispatch): Boolean {
+        if (!scheduler.interrupt(dispatch)) return false
+        scope.launch { lifecycle.withLock { scheduler.stop(interrupt = true) } }
+        return true
+    }
+
+    private fun disableScheduler() {
+        scheduler.cancel()
+        scope.launch { lifecycle.withLock { scheduler.stop() } }
     }
 
     fun foregroundChanged(active: Boolean, failed: Boolean = false) {
@@ -308,6 +356,7 @@ class Runtime(
         linuxStopped = stopped
         prefs.edit(commit = true) { putBoolean(LINUX_STOPPED, stopped) }
         updatePower()
+        if (stopped) disableScheduler()
     }
 
     init {
@@ -412,6 +461,7 @@ class Runtime(
     fun cancelLinux() {
         val install = linuxJob
         if (!bootstrap.cancel()) return
+        disableScheduler()
         linuxJob =
             scope.launch {
                 install?.cancel()
@@ -434,13 +484,13 @@ class Runtime(
         setService(true)
         lifecycle.withLock {
             if (linuxStopped) return
-            prepareGuest(work)
+            prepareGuest(work = work)
             if (!sticky && continuous) setService(true)
             if (bootstrap.isInstalled && !linuxStopped) onLinuxReady() else setService(false)
         }
     }
 
-    private suspend fun prepareGuest(work: suspend () -> Unit) {
+    private suspend fun prepareGuest(timeChanged: Boolean = false, work: suspend () -> Unit) {
         withContext(Dispatchers.IO) {
             if (!prepared) {
                 proot.killAll()
@@ -457,6 +507,7 @@ class Runtime(
             }
             guestReady = true
         }
+        if (scheduling) scheduler.start(timeChanged)
         startSupervisor()
     }
 

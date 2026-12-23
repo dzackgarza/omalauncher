@@ -7,9 +7,11 @@ import android.os.UserManager
 
 class LinuxBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
-        if (context.getSystemService(UserManager::class.java).isUserUnlocked) {
-            (context.applicationContext as App).runtime.restoreLinux()
+        if (!context.getSystemService(UserManager::class.java).isUserUnlocked) return
+        val runtime = (context.applicationContext as App).runtime
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> runtime.restoreLinux()
+            Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED -> runtime.restoreLinux(timeChanged = true)
         }
     }
 }

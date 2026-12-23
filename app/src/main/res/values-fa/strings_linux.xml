@@ -239,6 +239,7 @@
     <string name="linux_background_always">همیشه در دسترس</string>
     <string name="linux_no_restore">بدون راه‌اندازی مجدد خودکار</string>
     <string name="linux_scheduler_unavailable">زمان‌بند در دسترس نیست</string>
+    <string name="linux_scheduler_ready">زمان‌بند آماده است</string>
     <string name="linux_backend_unavailable">سرویس‌های لینوکس در دسترس نیستند</string>
     <string name="linux_power_restricted">‏s6 فعال است · اندروید ممکن است پردازنده را به خواب ببرد</string>
     <string name="linux_backend_active">‏s6 فعال است · پردازنده بیدار می‌ماند و باتری بیشتری مصرف می‌کند</string>

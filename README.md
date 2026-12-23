@@ -52,6 +52,45 @@ agent can rewrite it. Here Grok sorts it into folders:
 
 <img src="art/drawer-folders.webp" width="360" alt="Grok rewrites drawer.owl, and the app drawer opens sorted into folders">
 
+### Scheduled Linux jobs
+
+Use a real guest login such as `oma` over SSH. Check `id -un` and
+`id -u` first. The scheduler runs every command as that same unprivileged
+user. The build needs the guest's existing fcron configuration and spool,
+Git, Autoconf, Make, GCC, Perl and vi. From this repository in the guest,
+run the isolated test first. It waits for real minute boundaries and
+prints the directory that contains its logs.
+
+```sh
+scripts/test-guest-fcron.sh
+scripts/build-guest-fcron.sh --install
+hash -r
+command -v fcrontab
+/usr/local/sbin/fcron -V
+```
+
+Check for `/usr/local/bin/fcrontab` and `OMALAUNCHER_WAKE_V1` in the
+version output before enabling scheduling. Leave daemon startup to the
+launcher. In **Settings › Linux › session**, choose **Scheduled jobs** to
+allow normal sleep or **Always available** to keep services running too.
+Android can defer jobs in Doze. After a reboot, unlock the phone once.
+
+Use `fcrontab -e` to edit your table and `fcrontab -l` to inspect it.
+These examples run a sync every half hour and a daily backup at 03:00.
+Only the backup requests catch-up after downtime.
+
+```cron
+*/30 * * * * /root/bin/sync.sh
+&bootrun 0 3 * * * /root/bin/backup.sh
+```
+
+Remove a line in the editor to disable that job. To inspect existing
+tables as the configured administrator, use `fcrontab -u root -l` or
+`fcrontab -u systab -l`. Use `-e` in place of `-l` to edit one.
+**Off** withdraws automatic scheduling. **Stop Linux** also ends the
+session and blocks automatic starts until you select **Start Linux**.
+Both choices keep your tables. See [guest scheduling](docs/ARCHITECTURE.md#guest-scheduling).
+
 ### The `omalauncher` command
 
 Scripts and agents in Linux reach the phone through `omalauncher`:

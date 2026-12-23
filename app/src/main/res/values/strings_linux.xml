@@ -239,6 +239,7 @@
     <string name="linux_background_always">always available</string>
     <string name="linux_no_restore">no automatic restart</string>
     <string name="linux_scheduler_unavailable">scheduler unavailable</string>
+    <string name="linux_scheduler_ready">scheduler ready</string>
     <string name="linux_backend_unavailable">Linux services unavailable</string>
     <string name="linux_power_restricted">s6 running · Android may put the CPU to sleep</string>
     <string name="linux_backend_active">s6 running · keeps the CPU awake and uses more battery</string>

@@ -234,6 +234,7 @@
     <string name="linux_background_always">常時利用可能</string>
     <string name="linux_no_restore">自動再起動なし</string>
     <string name="linux_scheduler_unavailable">スケジューラは利用できません</string>
+    <string name="linux_scheduler_ready">スケジューラの準備完了</string>
     <string name="linux_backend_unavailable">Linux サービスは利用できません</string>
     <string name="linux_power_restricted">s6 実行中 · Android が CPU をスリープさせる場合があります</string>
     <string name="linux_backend_active">s6 実行中 · CPU のスリープを防ぐため、電池消費が増えます</string>
