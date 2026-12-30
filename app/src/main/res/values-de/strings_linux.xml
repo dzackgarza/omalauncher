@@ -238,9 +238,12 @@
     <string name="linux_background_scheduled">geplante aufgaben</string>
     <string name="linux_background_always">immer verfügbar</string>
     <string name="linux_no_restore">kein automatischer neustart</string>
+    <string name="linux_scheduler_active">zeitgesteuerte aufgaben aktiv</string>
+    <string name="linux_alarm_denied">genaue alarme nicht verfügbar · aufgaben können sich verzögern</string>
+    <string name="linux_alarm_settings">alarmeinstellungen</string>
     <string name="linux_scheduler_unavailable">zeitplaner nicht verfügbar</string>
     <string name="linux_backend_unavailable">linux-dienste nicht verfügbar</string>
-    <string name="linux_power_restricted">s6 läuft · android kann die cpu schlafen legen</string>
-    <string name="linux_backend_active">s6 läuft · die cpu bleibt wach und verbraucht mehr akku</string>
+    <string name="linux_power_restricted">Linux läuft · android kann die cpu schlafen legen</string>
+    <string name="linux_backend_active">Linux läuft · die cpu bleibt wach und verbraucht mehr akku</string>
     <string name="linux_battery_settings">akkueinstellungen</string>
 </resources>

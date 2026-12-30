@@ -248,9 +248,12 @@
     <string name="linux_background_scheduled">zaplanowane zadania</string>
     <string name="linux_background_always">zawsze dostępny</string>
     <string name="linux_no_restore">bez automatycznego restartu</string>
+    <string name="linux_scheduler_active">zaplanowane zadania aktywne</string>
+    <string name="linux_alarm_denied">dokładne alarmy niedostępne · zadania mogą się opóźnić</string>
+    <string name="linux_alarm_settings">ustawienia alarmów</string>
     <string name="linux_scheduler_unavailable">harmonogram niedostępny</string>
     <string name="linux_backend_unavailable">usługi Linuksa niedostępne</string>
-    <string name="linux_power_restricted">s6 działa · Android może uśpić procesor</string>
-    <string name="linux_backend_active">s6 działa · procesor pozostaje aktywny i zużywa więcej energii</string>
+    <string name="linux_power_restricted">Linux działa · Android może uśpić procesor</string>
+    <string name="linux_backend_active">Linux działa · procesor pozostaje aktywny i zużywa więcej energii</string>
     <string name="linux_battery_settings">ustawienia baterii</string>
 </resources>

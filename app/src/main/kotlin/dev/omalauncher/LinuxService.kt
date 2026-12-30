@@ -37,7 +37,9 @@ class LinuxService : Service() {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.linux_notification_channel), NotificationManager.IMPORTANCE_LOW))
         val runtime = (application as App).runtime
         val state = runtime.bootstrap.state
-        pending = (pending - 1).coerceAtLeast(0)
+        val alarm = intent?.data?.takeIf { it.scheme == "oma-wake" }?.schemeSpecificPart
+        if (alarm == null) pending = (pending - 1).coerceAtLeast(0)
+        if (intent == null) runtime.stickyRestart()
         try {
             startForeground(1, notification(state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } catch (failure: RuntimeException) {
@@ -46,7 +48,8 @@ class LinuxService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (runtime.linuxStopped || (!runtime.interactive && !runtime.canRestore())) {
+        if (alarm != null) runtime.startAlarm(alarm)
+        if (runtime.linuxStopped || (!runtime.alarmActive && !runtime.interactive && !runtime.canRestore())) {
             if (pending == 0) stopSelf()
             return START_NOT_STICKY
         }

@@ -1,7 +1,6 @@
 package dev.omalauncher
 
 import android.app.ActivityManager
-import android.app.ApplicationExitInfo
 import android.os.Build
 import android.os.PowerManager
 import android.content.ComponentCallbacks
@@ -28,6 +27,8 @@ import dev.omalauncher.linux.Bootstrap
 import dev.omalauncher.linux.BackgroundPolicy
 import dev.omalauncher.linux.GuestServices
 import dev.omalauncher.linux.LinuxExit
+import dev.omalauncher.linux.LinuxAuthorization
+import dev.omalauncher.linux.LinuxManager
 import dev.omalauncher.linux.EDIT_COMMAND
 import dev.omalauncher.linux.FILES_COMMAND
 import dev.omalauncher.linux.TERMINAL_COMMAND
@@ -85,6 +86,10 @@ import dev.omalauncher.widgets.runtime.PhoneCalendar
 import dev.omalauncher.widgets.runtime.NotificationDots
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -125,8 +130,6 @@ class Runtime(
     val themes = ThemeStore(context, proot, style, isLinux = { linux }, onConfigChanged = ::syncGuest)
     private val audio = AudioBridge(proot)
     private val sessionBus = SessionBus(proot)
-    private val guestServices = GuestServices(proot)
-    val supervisorStatus = guestServices.status
     private val lifecycle = Mutex()
     private val openBridge = OpenBridge(context, proot, onOpenFiles = ::openFiles, onOpenVoice = ::openVoice, onEdit = ::edit)
     val agents = AgentStore(proot, text = { id, arg -> context.getString(id, arg) }, onChanged = ::syncGuest)
@@ -211,7 +214,8 @@ class Runtime(
     var linuxStopped by mutableStateOf(prefs.getBoolean(LINUX_STOPPED, false))
         private set
 
-    var backgroundPolicy by mutableStateOf(readPolicy())
+    private val authorization = readPolicy()
+    var backgroundPolicy by mutableStateOf(authorization.effective)
         private set
 
     private var foreground = false
@@ -224,46 +228,187 @@ class Runtime(
     var serviceFailed by mutableStateOf(false)
         private set
 
-    private fun readPolicy(): BackgroundPolicy {
+    private fun readPolicy(): LinuxAuthorization {
         val policy = BackgroundPolicy.valueOf(prefs.getString(POLICY, null) ?: BackgroundPolicy.Off.name)
-        if (Build.VERSION.SDK_INT < 33 || policy != BackgroundPolicy.Always || linuxStopped) return policy
-        val exits = context.getSystemService(ActivityManager::class.java)
-            .getHistoricalProcessExitReasons(null, 0, 0).map {
-                LinuxExit(it.processName, it.timestamp, it.reason == ApplicationExitInfo.REASON_USER_REQUESTED, it.description)
-            }
-        val exit = LinuxExit.latest(exits, context.applicationInfo.processName, prefs.getLong(CONSUMED, 0), prefs.getLong(CHOSEN, 0))
-            ?: return policy
-        if (exit.ambiguous) Log.w(TAG, "Unclassified user-requested Linux exit: ${exit.description}")
-        val restored = policy.afterExit(exit, linuxStopped)
+        val activeApps = Build.VERSION.SDK_INT >= 33
+        val previous = prefs.getString(MARKER, null)
+        val exit = if (Build.VERSION.SDK_INT >= 33 && policy == BackgroundPolicy.Always && !linuxStopped) {
+            val records = runCatching {
+                context.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 0).map {
+                    LinuxExit.observed(it.processName, it.timestamp, it.reason, it.description, it.processStateSummary)
+                }
+            }.onFailure { Log.w(TAG, "Cannot read Linux exit history", it) }.getOrDefault(emptyList())
+            LinuxExit.latest(records, context.applicationInfo.processName, prefs.getLong(CONSUMED, 0), prefs.getLong(CHOSEN, 0))
+        } else null
+        val requested = if (exit?.ambiguous == true) policy else policy.afterExit(exit, linuxStopped)
         prefs.edit(commit = true) {
-            putString(POLICY, restored.name)
-            putLong(CONSUMED, exit.timestamp)
+            remove(MARKER)
+            if (exit != null) {
+                putString(POLICY, requested.name)
+                putLong(CONSUMED, exit.timestamp)
+            }
         }
-        return restored
+        return LinuxAuthorization(requested, previous, exit, activeApps)
+    }
+
+    private fun markAuthorized() {
+        if (Build.VERSION.SDK_INT < 33 || backgroundPolicy != BackgroundPolicy.Always || linuxStopped) return
+        val marker = java.util.UUID.randomUUID().toString()
+        runCatching {
+            context.getSystemService(ActivityManager::class.java).setProcessStateSummary(marker.encodeToByteArray())
+            prefs.edit(commit = true) { putString(MARKER, marker) }
+        }.onFailure { Log.w(TAG, "Cannot mark authorized Linux process", it) }
+    }
+
+    fun stickyRestart() {
+        if (linuxStopped || !existingGuest()) return
+        authorization.stickyRestart()
+        backgroundPolicy = authorization.effective
+        markAuthorized()
     }
 
     fun chooseBackground(policy: BackgroundPolicy) {
         prefs.edit(commit = true) {
             putString(POLICY, policy.name)
             putLong(CHOSEN, System.currentTimeMillis())
+            remove(MARKER)
         }
-        backgroundPolicy = policy
+        authorization.choose(policy)
+        backgroundPolicy = authorization.effective
+        markAuthorized()
         updatePower()
+        if (policy == BackgroundPolicy.Off) cancelWakes()
         if (linuxStopped || !bootstrap.isInstalled) return
-        setService(interactive || continuous)
-        if (!interactive && !continuous) stopHeadless()
-        if (interactive && linux && continuous) scope.launch { lifecycle.withLock { startSupervisor() } }
+        setService(interactive || continuous || alarmActive)
+        if (interactive && linux) {
+            scope.launch {
+                lifecycle.withLock {
+                    startSupervisor()
+                    if (scheduled) manager.deadlines?.let { wakes.publish(it, force = true) }
+                }
+            }
+        } else if (!continuous) stopHeadless()
     }
 
     val continuous get() = backgroundPolicy.restore(bootstrap.isInstalled, linuxStopped)
+    private val scheduled get() = backgroundPolicy != BackgroundPolicy.Off && bootstrap.isInstalled && !linuxStopped
 
-    fun canRestore(): Boolean {
-        if (linuxStopped || backgroundPolicy != BackgroundPolicy.Always || !proot.rootfs.isDirectory) return false
+    private fun existingGuest(): Boolean {
+        if (linuxStopped || !proot.rootfs.isDirectory) return false
         return bootstrap.isInstalled || (bootstrap.state.value == LinuxState.Checking && bootstrap.installedWhileStopped())
     }
 
+    fun canRestore() = backgroundPolicy == BackgroundPolicy.Always && existingGuest()
+
     fun restoreLinux() {
         if (canRestore()) setService(true)
+        refreshTimers(clock = false)
+    }
+
+    fun refreshTimers(clock: Boolean) {
+        if (!existingGuest() || !scheduled || !manager.installed) return
+        if (manager.running) {
+            scope.launch {
+                lifecycle.withLock {
+                    if (!scheduled) return@withLock
+                    if (!manager.running) {
+                        wakes.refresh(clock)
+                        return@withLock
+                    }
+                    wakes.permissionsChanged()
+                    if (clock) manager.updateZone()
+                    manager.start(interactive || (continuous && foreground))?.request(if (clock) "clock" else "reconcile")
+                }
+            }
+        } else wakes.refresh(clock)
+    }
+
+    internal val wakes = LinuxWakes(context, prefs)
+    private val manager = LinuxManager(context, proot, scope, { prefs.getLong(ACTIVATION, 0) }, { deadlines ->
+        if (scheduled) wakes.publish(deadlines)
+    }, {
+        lifecycle.withLock { if (guestReady && !linuxStopped) restoreManager() }
+    })
+    val supervisorStatus = manager.status
+    private val dispatches = mutableMapOf<String, Job>()
+    private var alarmToken: String? = null
+    val alarmActive get() = alarmToken != null
+
+    fun startWake(token: String, clock: Boolean, finish: (Boolean) -> Unit): Boolean {
+        if (!existingGuest() || !scheduled || !manager.installed || !wakes.begin(token)) return false
+        dispatch(token, clock) { retry -> wakes.finish(token, retry) { finish(retry) } }
+        return true
+    }
+
+    fun startAlarm(token: String): Boolean {
+        if (!existingGuest() || !scheduled || !manager.installed || !wakes.consumeAlarm(token)) return false
+        if (alarmActive) return false
+        val lock = context.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Omalauncher:Timer")
+        lock.acquire(120_000L)
+        alarmToken = token
+        dispatch(token, false) {
+            if (lock.isHeld) lock.release()
+            alarmToken = null
+            if (!interactive && !continuous) setService(false)
+        }
+        return true
+    }
+
+    private fun dispatch(token: String, clock: Boolean, complete: (Boolean) -> Unit) {
+        var retry = false
+        val task = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val work = lifecycle.withLock {
+                    if (!scheduled || !manager.installed) return@launch
+                    prepareGuest()
+                    if (!scheduled) return@launch
+                    val session = withContext(NonCancellable) {
+                        manager.start(interactive || (continuous && foreground))
+                    } ?: return@launch
+                    if (clock) manager.updateZone()
+                    session.request(if (clock) "clock" else "reconcile")
+                }
+                if (alarmToken == token) {
+                    if (withTimeoutOrNull(110_000) { work.await() } == null) {
+                        retry = true
+                        if (dispatches.size == 1) lifecycle.withLock { manager.cancel() }
+                    }
+                } else work.await()
+            } catch (failure: Exception) {
+                if (failure !is CancellationException) {
+                    Log.e(TAG, "Linux timer dispatch failed", failure)
+                    retry = scheduled
+                }
+            }
+        }
+        dispatches[token] = task
+        task.invokeOnCompletion {
+            if (dispatches.remove(token, task)) {
+                complete(retry)
+                stopHeadless()
+            }
+        }
+        task.start()
+    }
+
+    fun interruptWake(token: String): Boolean {
+        val dispatch = dispatches.remove(token) ?: return false
+        dispatch.cancel()
+        val retry = scheduled && manager.installed
+        wakes.finish(token, retry) {}
+        if (dispatches.isEmpty()) scope.launch {
+            lifecycle.withLock {
+                if (dispatches.isEmpty() && scheduled) manager.cancel()
+            }
+            stopHeadless()
+        }
+        return retry
+    }
+
+    private fun cancelWakes() {
+        wakes.publish(null)
+        dispatches.values.toList().forEach { it.cancel() }
     }
 
     fun foregroundChanged(active: Boolean, failed: Boolean = false) {
@@ -277,7 +422,8 @@ class Runtime(
             scope.launch {
                 lifecycle.withLock {
                     if (interactive || !continuous || !foreground) return@withLock
-                    prepareGuest { bootstrap.run() }
+                    prepareGuest()
+                    startSupervisor()
                     if (!continuous && !interactive) setService(false)
                 }
             }
@@ -287,7 +433,10 @@ class Runtime(
     private fun stopHeadless() {
         scope.launch {
             lifecycle.withLock {
-                if (!interactive && !(continuous && foreground)) withContext(Dispatchers.IO) { guestServices.stop() }
+                if (!linuxStopped && !interactive && !(continuous && foreground) && dispatches.isEmpty()) {
+                    if (scheduled && manager.installed && guestReady) manager.start(false)
+                    else manager.stop(true)
+                }
             }
         }
     }
@@ -306,12 +455,16 @@ class Runtime(
 
     private fun saveStopped(stopped: Boolean) {
         linuxStopped = stopped
-        prefs.edit(commit = true) { putBoolean(LINUX_STOPPED, stopped) }
+        prefs.edit(commit = true) {
+            putBoolean(LINUX_STOPPED, stopped)
+            if (stopped) putLong(ACTIVATION, prefs.getLong(ACTIVATION, 0) + 1)
+        }
         updatePower()
     }
 
     init {
         proot.stopped = linuxStopped
+        markAuthorized()
         scope.launch { supervisorStatus.collect { updatePower() } }
         if (launcherReady) prefs.edit { putBoolean(SETUP_DONE, true) }
         scope.launch {
@@ -435,12 +588,13 @@ class Runtime(
         lifecycle.withLock {
             if (linuxStopped) return
             prepareGuest(work)
+            startSupervisor()
             if (!sticky && continuous) setService(true)
             if (bootstrap.isInstalled && !linuxStopped) onLinuxReady() else setService(false)
         }
     }
 
-    private suspend fun prepareGuest(work: suspend () -> Unit) {
+    private suspend fun prepareGuest(work: (suspend () -> Unit)? = null) {
         withContext(Dispatchers.IO) {
             if (!prepared) {
                 proot.killAll()
@@ -448,8 +602,8 @@ class Runtime(
                 prepared = true
             }
         }
+        if (work != null && !linux) work()
         if (!guestReady) {
-            work()
             if (!bootstrap.isInstalled || linuxStopped) return
             withContext(Dispatchers.IO) {
                 proot.procShim.start()
@@ -457,18 +611,28 @@ class Runtime(
             }
             guestReady = true
         }
-        startSupervisor()
+    }
+
+    private suspend fun restoreManager() {
+        if (interactive || (continuous && foreground)) startSupervisor()
+        else if (scheduled && manager.installed) manager.start(false)
     }
 
     private suspend fun startSupervisor() {
         if (backgroundPolicy.supervise(bootstrap.isInstalled, linuxStopped, interactive, foreground)) {
-            withContext(Dispatchers.IO) { guestServices.start() }
+            try {
+                manager.start(true)
+            } catch (failure: Exception) {
+                Log.e(TAG, "Cannot start Linux services", failure)
+                manager.stop(false)
+            }
         }
     }
 
     fun stopLinux() {
         if (linuxStopped || !bootstrap.isInstalled) return
         saveStopped(true)
+        cancelWakes()
         val before = linuxJob
         linuxJob =
             scope.launch {
@@ -480,8 +644,8 @@ class Runtime(
                 computerLink.linuxChanged(false)
                 deviceSync.linuxChanged(false)
                 lifecycle.withLock {
+                    manager.stop(true)
                     withContext(Dispatchers.IO) {
-                        guestServices.stop()
                         proot.stop()
                     }
                     guestReady = false
@@ -492,12 +656,16 @@ class Runtime(
 
     fun startLinux() {
         if (!linuxStopped) return
-        saveStopped(false)
         val before = linuxJob
         linuxJob =
             scope.launch {
                 before?.join()
+                if (!linuxStopped || !bootstrap.isInstalled) return@launch
+                saveStopped(false)
                 proot.stopped = false
+                authorization.choose(authorization.requested)
+                backgroundPolicy = authorization.effective
+                markAuthorized()
                 withService { bootstrap.run() }
             }
     }
@@ -505,6 +673,7 @@ class Runtime(
     fun removeLinux() {
         if (!bootstrap.isInstalled || linuxJob?.isActive == true) return
         saveStopped(true)
+        cancelWakes()
         chooseBackground(BackgroundPolicy.Off)
         linuxJob =
             scope.launch {
@@ -516,8 +685,8 @@ class Runtime(
                 computerLink.linuxChanged(false)
                 deviceSync.linuxChanged(false)
                 lifecycle.withLock {
+                    manager.stop(true)
                     withContext(Dispatchers.IO) {
-                        guestServices.stop()
                         proot.killAll()
                     }
                     bootstrap.remove()
@@ -870,6 +1039,8 @@ class Runtime(
         private const val TAG = "runtime"
         private const val SETUP_DONE = "setup_done"
         private const val LINUX_STOPPED = "linux_stopped"
+        private const val ACTIVATION = "linux_activation"
+        private const val MARKER = "linux_authorized_process"
         private const val POLICY = "linux_background"
         private const val CONSUMED = "linux_exit_consumed"
         private const val CHOSEN = "linux_policy_chosen"

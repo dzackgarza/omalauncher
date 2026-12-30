@@ -238,9 +238,12 @@
     <string name="linux_background_scheduled">کارهای زمان‌بندی‌شده</string>
     <string name="linux_background_always">همیشه در دسترس</string>
     <string name="linux_no_restore">بدون راه‌اندازی مجدد خودکار</string>
+    <string name="linux_scheduler_active">کارهای زمان‌بندی‌شده فعال‌اند</string>
+    <string name="linux_alarm_denied">هشدارهای دقیق در دسترس نیستند · ممکن است کارها با تأخیر اجرا شوند</string>
+    <string name="linux_alarm_settings">تنظیمات هشدار</string>
     <string name="linux_scheduler_unavailable">زمان‌بند در دسترس نیست</string>
     <string name="linux_backend_unavailable">سرویس‌های لینوکس در دسترس نیستند</string>
-    <string name="linux_power_restricted">‏s6 فعال است · اندروید ممکن است پردازنده را به خواب ببرد</string>
-    <string name="linux_backend_active">‏s6 فعال است · پردازنده بیدار می‌ماند و باتری بیشتری مصرف می‌کند</string>
+    <string name="linux_power_restricted">‏Linux فعال است · اندروید ممکن است پردازنده را به خواب ببرد</string>
+    <string name="linux_backend_active">‏Linux فعال است · پردازنده بیدار می‌ماند و باتری بیشتری مصرف می‌کند</string>
     <string name="linux_battery_settings">تنظیمات باتری</string>
 </resources>

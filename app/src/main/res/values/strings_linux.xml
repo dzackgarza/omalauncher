@@ -238,9 +238,12 @@
     <string name="linux_background_scheduled">scheduled jobs</string>
     <string name="linux_background_always">always available</string>
     <string name="linux_no_restore">no automatic restart</string>
+    <string name="linux_scheduler_active">scheduled jobs active</string>
+    <string name="linux_alarm_denied">exact alarms unavailable · jobs may be delayed</string>
+    <string name="linux_alarm_settings">alarm settings</string>
     <string name="linux_scheduler_unavailable">scheduler unavailable</string>
     <string name="linux_backend_unavailable">Linux services unavailable</string>
-    <string name="linux_power_restricted">s6 running · Android may put the CPU to sleep</string>
-    <string name="linux_backend_active">s6 running · keeps the CPU awake and uses more battery</string>
+    <string name="linux_power_restricted">Linux running · Android may put the CPU to sleep</string>
+    <string name="linux_backend_active">Linux running · keeps the CPU awake and uses more battery</string>
     <string name="linux_battery_settings">battery settings</string>
 </resources>

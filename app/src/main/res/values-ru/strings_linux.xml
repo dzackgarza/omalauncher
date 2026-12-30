@@ -248,9 +248,12 @@
     <string name="linux_background_scheduled">задания по расписанию</string>
     <string name="linux_background_always">всегда доступен</string>
     <string name="linux_no_restore">без автоматического перезапуска</string>
+    <string name="linux_scheduler_active">запланированные задачи активны</string>
+    <string name="linux_alarm_denied">точные будильники недоступны · возможна задержка задач</string>
+    <string name="linux_alarm_settings">настройки будильников</string>
     <string name="linux_scheduler_unavailable">планировщик недоступен</string>
     <string name="linux_backend_unavailable">службы Linux недоступны</string>
-    <string name="linux_power_restricted">s6 работает · Android может перевести процессор в спящий режим</string>
-    <string name="linux_backend_active">s6 работает · процессор не засыпает и расходует больше заряда</string>
+    <string name="linux_power_restricted">Linux работает · Android может перевести процессор в спящий режим</string>
+    <string name="linux_backend_active">Linux работает · процессор не засыпает и расходует больше заряда</string>
     <string name="linux_battery_settings">настройки батареи</string>
 </resources>

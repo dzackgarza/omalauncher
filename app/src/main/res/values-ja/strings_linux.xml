@@ -233,9 +233,12 @@
     <string name="linux_background_scheduled">定期ジョブ</string>
     <string name="linux_background_always">常時利用可能</string>
     <string name="linux_no_restore">自動再起動なし</string>
+    <string name="linux_scheduler_active">スケジュール済みジョブが有効です</string>
+    <string name="linux_alarm_denied">正確なアラームは使用できません · ジョブが遅れる場合があります</string>
+    <string name="linux_alarm_settings">アラーム設定</string>
     <string name="linux_scheduler_unavailable">スケジューラは利用できません</string>
     <string name="linux_backend_unavailable">Linux サービスは利用できません</string>
-    <string name="linux_power_restricted">s6 実行中 · Android が CPU をスリープさせる場合があります</string>
-    <string name="linux_backend_active">s6 実行中 · CPU のスリープを防ぐため、電池消費が増えます</string>
+    <string name="linux_power_restricted">Linux 実行中 · Android が CPU をスリープさせる場合があります</string>
+    <string name="linux_backend_active">Linux 実行中 · CPU のスリープを防ぐため、電池消費が増えます</string>
     <string name="linux_battery_settings">バッテリー設定</string>
 </resources>

@@ -233,9 +233,12 @@
     <string name="linux_background_scheduled">tugas terjadwal</string>
     <string name="linux_background_always">selalu tersedia</string>
     <string name="linux_no_restore">tanpa mulai ulang otomatis</string>
+    <string name="linux_scheduler_active">tugas terjadwal aktif</string>
+    <string name="linux_alarm_denied">alarm presisi tidak tersedia · tugas mungkin tertunda</string>
+    <string name="linux_alarm_settings">setelan alarm</string>
     <string name="linux_scheduler_unavailable">penjadwal tidak tersedia</string>
     <string name="linux_backend_unavailable">layanan Linux tidak tersedia</string>
-    <string name="linux_power_restricted">s6 aktif · Android dapat menidurkan CPU</string>
-    <string name="linux_backend_active">s6 aktif · CPU tetap menyala dan memakai lebih banyak daya</string>
+    <string name="linux_power_restricted">Linux aktif · Android dapat menidurkan CPU</string>
+    <string name="linux_backend_active">Linux aktif · CPU tetap menyala dan memakai lebih banyak daya</string>
     <string name="linux_battery_settings">setelan baterai</string>
 </resources>
